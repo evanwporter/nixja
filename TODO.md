@@ -47,7 +47,7 @@
 
 22. ~~Find a way to batch scan dependencies so I can utilize a shared cache~~
 
-23. Integrate this into `meson` & `cmake`
+23. ~~Integrate this into `meson` & `cmake`~~
 
 24. ~~Add `-C` flag~~
 
@@ -99,7 +99,7 @@
 
 45. Add support for `-f` argument to nixja
 
-46. Link against bash treesitter and use it to parse rudimentary bash commands
+46. ~~Link against bash treesitter and use it to parse rudimentary bash commands~~
     - `: & clang ... & :`
         - Where `:`, `clang ...`, `:` would get parsed as seperate commands by `parseCommand`
 
