@@ -167,7 +167,7 @@ std::string arguments_after_separator(int argc, char* argv[]);
 bool is_within(const std::filesystem::path& path, const std::filesystem::path& root);
 
 /// Import a validated local input into the Nix store.
-Result<StoreFile> add_dependency_to_store(
+Result<StoreFile> add_input_to_store(
     const std::filesystem::path& dependency,
     const nix::ref<nix::Store>& store,
     const std::filesystem::path& source_root,
@@ -195,7 +195,7 @@ Result<std::vector<StoreFile>> add_dependencies_to_store(
                 return std::filesystem::path(dependency);
         }();
 
-        store_paths.push_back(TRY(add_dependency_to_store(
+        store_paths.push_back(TRY(add_input_to_store(
             path,
             store,
             source_root,

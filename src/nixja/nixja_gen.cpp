@@ -118,6 +118,7 @@ void apply_edits(
 }
 
 // CMake may embed source-tree paths in commands executed in the staged tree.
+// TODO: fold this into parseCommand
 void rewrite_project_paths(std::string& command, const fs::path& source_root, const fs::path& build_relative) {
     const std::string prefix = source_root.string() + "/";
     const std::string replacement = fs::path(".").lexically_relative(build_relative).generic_string() + "/";
@@ -176,6 +177,8 @@ std::unordered_set<std::string> parseCompileCommand(const std::string& command) 
     return paths;
 }
 
+// TODO: Integrate this into parse command so I can just use the actual parsed command to check
+// Then go back to old simpler way of parsing the command (not using regex)
 bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char*> args) {
     if (args.empty() || !args.front())
         return false;
@@ -301,6 +304,7 @@ Result<Command> parseCommand(
 
         // Collect include and library paths for each command.
         // TODO: Do we need to make sure its a compile command first
+        // TODO: Can we fold this into rework command paths
         auto paths = parseCompileCommand(
             std::string(invocation.command));
 
@@ -312,7 +316,7 @@ Result<Command> parseCommand(
 
             // Absolute executable already in the Nix store.
             if (path.is_absolute()) {
-                const auto [storePath, subPath] = store->toStorePath(path.string());
+                const auto [storePath, _] = store->toStorePath(path.string());
 
                 result.inputSrcs.insert(
                     store->printStorePath(storePath));
@@ -323,7 +327,7 @@ Result<Command> parseCommand(
                 // Absolute executable is not in the nix store, but located at a path under source_root.
                 // We need to add it to the nix store.
 
-                const auto imported = TRY(add_dependency_to_store(path, store, source_root, build_root));
+                const auto imported = TRY(add_input_to_store(path, store, source_root, build_root));
                 const std::string store_path = imported.source_store_path.string();
 
                 // We need to replace the program relative path with its path in the nix store.
@@ -411,6 +415,8 @@ Result<void> create_derivation(
 
     const std::vector<const Edge*> edges = batch.empty() ? std::vector<const Edge*> { edge } : batch;
     for (const Edge* current : edges) {
+        /// FIXME: I'm calling parseCommand twice unnecessarily
+        /// Once here and once in process_static/dynamic_edge
         const auto command = TRY(parseCommand(current->EvaluateCommand(), source_root, source_root / build_relative, source_store_path, store));
         for (const auto& path : command.inputSrcs) {
             if (store->isInStore(path)) {
@@ -543,7 +549,7 @@ Result<void> process_static_edge(
                         .string());
             } else {
                 task_spec.inputs.push_back(
-                    TRY(add_dependency_to_store(
+                    TRY(add_input_to_store(
                         path, store, source_root, build_root)));
             }
 

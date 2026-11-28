@@ -22,6 +22,8 @@ struct Command {
 struct CommandInvocation {
     std::string_view program;
     std::string_view command;
+
+    // TODO: look into using std::size_t instead
     uint32_t program_offset;
 };
 

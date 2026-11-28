@@ -319,7 +319,8 @@ Result<void> validate_output_path(
     return { };
 }
 
-Result<StoreFile> add_dependency_to_store(
+// TODO: Check if I really need to return a StoreFile
+Result<StoreFile> add_input_to_store(
     const fs::path& path,
     const nix::ref<nix::Store>& store,
     const fs::path& source_root,
