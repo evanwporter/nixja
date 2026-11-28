@@ -506,6 +506,7 @@ Result<void> process_static_edge(
     const Edge* edge,
     const fs::path& source_root,
     const std::string& source_store_path,
+    const fs::path& build_root,
     const fs::path& build_relative,
     const nix::ref<nix::Store> store,
     std::vector<Derivation>& edge_map) {
@@ -544,20 +545,18 @@ Result<void> process_static_edge(
 
         // Otherwise a previous build edge / derivation produced it, and so
         // we need to obtain the output path of the derivation.
-        fs::path path = input->path();
-        if (path.is_absolute()) {
-            path = path.lexically_relative(source_root / build_relative);
-            if (path.empty() || *path.begin() == "..")
-                return Err("Generated input is outside the build directory: {}", input->path());
-        }
+        const auto path = TRY(to_output_path(
+            input->path(),
+            build_root));
+
         task_spec.inputs.emplace_back(
             fs::path(edge_map[producer->id_].output_path) / path,
             (build_relative / path).lexically_normal());
     }
 
     // Add every source file to the store and returns a list of StoreFiles
-    const auto stored_source_inputs = add_dependencies_to_store(
-        source_inputs, store, source_root, source_root / build_relative);
+    const auto stored_source_inputs = TRY(add_dependencies_to_store(
+        source_inputs, store, source_root, build_root));
 
     task_spec.inputs.insert(
         task_spec.inputs.begin(),
@@ -637,6 +636,7 @@ Result<void> process_dynamic_edges(
     const std::vector<const Edge*>& edges,
     const fs::path& source_root,
     const std::string& source_store_path,
+    const fs::path& build_root,
     const fs::path& build_relative,
     const nix::ref<nix::Store> store,
     std::vector<Derivation>& edge_map) {
@@ -669,8 +669,13 @@ Result<void> process_dynamic_edges(
 
         /// Files that the ninja build edge produces when it runs
         json edge_outputs = json::array();
-        for (const auto* output : edge->outputs_)
-            edge_outputs.push_back(output->path());
+        for (const auto* output : edge->outputs_) {
+            const auto path = TRY(to_output_path(
+                output->path(),
+                build_root));
+
+            edge_outputs.push_back(path.generic_string());
+        }
 
         auto parsed = TRY(parseCommand(edge->EvaluateCommand(), source_root, source_store_path, store));
 
@@ -697,9 +702,6 @@ Result<void> process_dynamic_edges(
         database.push_back({
             { "directory", (source_root / build_relative).lexically_normal().string() },
 
-            /// TODO: Pass this to nixja-scan-deps as -C and get rid of this key
-            { "nixja_directory", build_relative.generic_string() },
-
             /// Inputs found by parsing the command
             { "nixja_inputs", parsed.inputSrcs },
             { "file", input_file.generic_string() },
@@ -708,29 +710,33 @@ Result<void> process_dynamic_edges(
             { "nixja_output", output_name },
             { "nixja_outputs", edge_outputs },
         });
+
         // Generated headers can be hidden behind CMake's phony order-only
         // dependencies, so stage the full input closure for the scanner.
         InputsCollector scan_inputs;
         scan_inputs.VisitNode(edge->outputs_.front());
+
         for (const Node* input : scan_inputs.inputs()) {
-            fs::path path = input->path();
             const Edge* producer = input->in_edge();
+
             if (!producer || producer->is_phony())
                 continue;
-            if (path.is_absolute()) {
-                path = path.lexically_relative(source_root / build_relative);
-                if (path.empty() || *path.begin() == "..")
-                    return Err("Generated input is outside the build directory: {}", input->path());
-            }
-            const fs::path destination = (build_relative / path).lexically_normal();
-            const std::string reference = edge_map[producer->id_].output_path + "/" + path.generic_string();
+
+            const auto path = TRY(to_output_path(
+                input->path(),
+                build_root));
+
+            const auto destination = (build_relative / path).lexically_normal();
+
+            const auto reference = fs::path(edge_map[producer->id_].output_path) / path;
+
             linkPhase += fmt::format(
                 // create all the directories up to destination path
                 "mkdir -p \"$NIX_BUILD_TOP/{}\"; "
                 // -sfn ensures that ln doesn't fail if the destination already exists
                 "ln -sfn \"{}\" \"$NIX_BUILD_TOP/{}\"; ",
                 destination.parent_path().string(),
-                reference,
+                reference.string(),
                 destination.string());
         }
     }
@@ -750,7 +756,7 @@ Result<void> process_dynamic_edges(
         .name = "compile-scan-batch",
         .storeNamePrefix = "nixja-gen",
         .linkPhase = linkPhase,
-        .buildPhase = fmt::format("{} '{}'", NIXJA_SCAN_DEPS_PATH, db_path),
+        .buildPhase = fmt::format("{} -C {} '{}'", NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path),
         .outputMethod = "text",
         .outputs = outputs,
         .inputSrcs = json::array({ fs::path(db_path).filename().string() }),
@@ -768,6 +774,7 @@ Result<void> topo_process(
     const nix::ref<nix::Store> store,
     std::vector<Derivation>& edge_map,
     const fs::path& source_root,
+    const fs::path& build_root,
     const fs::path& build_relative) {
     /// The number of unprocessed dependencies for a give edge
     std::vector<size_t> indegree(state.edges_.size());
@@ -903,6 +910,7 @@ Result<void> topo_process(
                 edge,
                 source_root,
                 source_store_path,
+                build_root,
                 build_relative,
                 store,
                 edge_map));
@@ -919,6 +927,7 @@ Result<void> topo_process(
             dynamic_edges,
             source_root,
             source_store_path,
+            build_root,
             build_relative,
             store,
             edge_map));
@@ -936,15 +945,15 @@ Result<void> topo_process(
     return { };
 }
 
-Result<std::string> nixja_gen(const std::string& target, const fs::path& source_root, const fs::path& build_dir) {
+Result<std::string> nixja_gen(const std::string& target, const fs::path& source_root, const fs::path& build_root) {
 
     spdlog::info("[nixja-gen] Generating derivation for target '{}'", target);
     // Load Ninja build graph.
-    const fs::path ninja_file = build_dir / "build.ninja";
+    const fs::path ninja_file = build_root / "build.ninja";
 
     // Change CWD to `build_dir` because if the `ninja_file` has any relative includes
     // then it will look relative to the `build_dir`
-    fs::current_path(build_dir);
+    fs::current_path(build_root);
 
     State state;
     RealDiskInterface disk;
@@ -971,7 +980,8 @@ Result<std::string> nixja_gen(const std::string& target, const fs::path& source_
         store,
         edge_map,
         source_root,
-        build_dir.lexically_relative(source_root)));
+        build_root,
+        build_root.lexically_relative(source_root)));
 
     const Node* node = state.LookupNode(target);
 

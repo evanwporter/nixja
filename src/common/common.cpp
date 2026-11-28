@@ -235,3 +235,49 @@ Result<fs::path> to_output_path(
 
     return absolute.lexically_relative(build_root);
 }
+
+Result<StoreFile> add_dependency_to_store(
+    const fs::path& dependency,
+    const nix::ref<nix::Store>& store,
+    const fs::path& source_root,
+    const fs::path& dependency_root) {
+
+    const auto absolute = (dependency_root / dependency).lexically_normal();
+
+    if (!is_within(absolute, source_root))
+        return Err(
+            "Dependency is outside source root: {}",
+            absolute.string());
+
+    std::error_code ec;
+
+    const auto file = fs::canonical(absolute, ec);
+
+    if (ec)
+        return Err(
+            "Cannot resolve dependency {}: {}",
+            absolute.string(),
+            ec.message());
+
+    if (!is_within(file, fs::canonical(source_root)))
+        return Err(
+            "Dependency resolves outside source root: {}",
+            absolute.string());
+
+    if (!fs::is_regular_file(file))
+        return Err(
+            "Dependency is not a regular file: {}",
+            file.string());
+
+    const auto stored = store->addToStore(
+        nixja_store_name(
+            file.filename().string(),
+            "nixja-scan-deps"),
+        nix::makeFSSourceAccessor(file),
+        nix::ContentAddressMethod::Raw::NixArchive);
+
+    return StoreFile {
+        .source_store_path = store->printStorePath(stored),
+        .file_relative = absolute.lexically_relative(source_root),
+    };
+}

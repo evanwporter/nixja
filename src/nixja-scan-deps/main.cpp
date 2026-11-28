@@ -40,40 +40,45 @@ struct Dependencies {
 };
 
 /// Filter out dependencies outside the source root
-/// TODO: Rename since we are no longer obtaining only local deps
-Dependencies local_dependencies(
+Result<Dependencies> classify_dependencies(
     const std::vector<std::string>& dependencies,
-    const nix::ref<nix::Store> store,
-    const fs::path& project_root) {
+    const nix::ref<nix::Store>& store,
+    const fs::path& source_root,
+    const fs::path& build_root) {
 
     Dependencies result;
 
     for (const auto& dependency : dependencies) {
-        const fs::path path(dependency);
+        const auto absolute = (build_root / dependency).lexically_normal();
 
-        // Check if path is in the nix store
-        // TODO: Allow alternative locations other than /nix/store
-        if (dependency.starts_with("/nix/store/")) {
-            // TODO: I can do this by just slicing everything after the first level of the nix store path
-            const auto [store_path, sub_path] = store->toStorePath(dependency);
-            result.store.insert(store->printStorePath(store_path));
+        // Dependencies reported by the scanner must exist.
+        std::error_code ec;
+
+        if (!fs::is_regular_file(absolute, ec))
+            return Err(
+                "Invalid dependency file: {}",
+                absolute.string());
+
+        // Existing Nix store dependency.
+        if (store->isInStore(absolute.string())) {
+            const auto [store_path, sub_path] = store->toStorePath(absolute.string());
+
+            result.store.insert(
+                store->printStorePath(store_path));
+
             continue;
         }
 
-        // Scanner paths are relative to the Ninja build directory, but
-        // containment must be checked against the original project root.
-        const fs::path absolute = fs::absolute(path).lexically_normal();
-        const fs::path relative = absolute.lexically_relative(project_root);
-
-        // Check if the path is absolute
-        if (relative.empty() || relative.is_absolute())
+        // Local project dependency.
+        if (is_within(absolute, source_root)) {
+            result.local.insert(absolute.generic_string());
             continue;
+        }
 
-        // Check if its outside the project_root (where nixja-scan-deps is called from)
-        if (relative.begin() != relative.end() && *relative.begin() == "..")
-            continue;
-
-        result.local.insert(absolute.generic_string());
+        // External host dependency.
+        return Err(
+            "Dependency is outside both source root and Nix store: {}",
+            absolute.string());
     }
 
     return result;
@@ -81,15 +86,28 @@ Dependencies local_dependencies(
 
 // clang-scan-deps needs absolute working directories, which are only known
 // after the source tree has been reconstructed in the builder.
-Result<void> nixja_scan_deps(const fs::path& compilation_database) {
+Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::path& build_root) {
     try {
         const fs::path source_root = fs::current_path();
+
+        if (!is_within(build_root, source_root))
+            return Err(
+                "Build directory is outside source root: {}",
+                build_root.string());
+
+        if (!fs::is_directory(build_root))
+            return Err(
+                "Invalid build directory: {}",
+                build_root.string());
+
+        const fs::path build_relative = build_root.lexically_relative(source_root);
+
         std::ifstream input(compilation_database);
         if (!input)
-            throw std::runtime_error("Cannot open compilation database");
+            return Err("Cannot open compilation database");
         json database = json::parse(input);
         if (!database.is_array() || database.empty())
-            throw std::runtime_error("Compilation database must be a non-empty array");
+            return Err("Compilation database must be a non-empty array");
         spdlog::info("Scanning dependencies for {} compilation commands", database.size());
         spdlog::debug("Compilation database: {}; source root: {}", compilation_database.string(), source_root.string());
 
@@ -97,12 +115,10 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database) {
         const fs::path task_path = configured_task_path.is_absolute()
             ? configured_task_path
             : source_root / configured_task_path;
-        for (auto& entry : database) {
-            fs::path directory = entry.value("nixja_directory", entry.at("directory").get<std::string>());
-            if (directory.is_relative())
-                directory = source_root / directory;
-            entry["directory"] = directory.lexically_normal().string();
-        }
+
+        // TODO: not technically necessary since this is set in nixja gen
+        for (auto& entry : database)
+            entry["directory"] = build_root.string();
 
         json scan_database = database;
 
@@ -173,36 +189,32 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database) {
                   nix::ContentAddressMethod::Raw::NixArchive)));
         const auto [task_store_path, _] = store->toStorePath(task_command.string());
 
-        for (const auto& [entry, result] :
+        for (const auto& [entry, scan_result] :
              std::views::zip(database, scan_results)) {
 
-            const fs::path directory = entry.at("directory").get<std::string>();
-
-            const fs::path relative = directory.lexically_relative(source_root);
-
-            if (relative.empty() || relative.is_absolute() || *relative.begin() == "..")
+            if (build_relative.empty() || build_relative.is_absolute() || *build_relative.begin() == "..")
                 return Err("Compilation directory is outside the source tree");
 
             const std::string target = entry.at("output").get<std::string>();
 
-            if (result.output != target)
+            if (scan_result.output != target)
                 return Err("Dependency result mismatch for " + target);
 
-            fs::current_path(directory);
+            const auto deps = TRY(classify_dependencies(
+                scan_result.dependencies, store, source_root, build_root));
 
-            const auto deps = local_dependencies(
-                result.dependencies, store, source_root);
-
-            fs::current_path(source_root);
-
-            spdlog::debug("Target {}: {} local dependencies, {} store dependencies", target, deps.local.size(), deps.store.size());
-            const auto input_files = add_dependencies_to_store(deps.local, store, source_root, directory);
+            spdlog::debug(
+                "Target {}: {} local dependencies, {} store dependencies",
+                target,
+                deps.local.size(),
+                deps.store.size());
+            const auto input_files = TRY(add_dependencies_to_store(deps.local, store, source_root, build_root));
 
             TaskSpec task {
                 // input_files are passed to nixja-task because its needs to link these files to places
                 // under $NIX_BUILD_TOP
                 .inputs = input_files,
-                .build_relative = relative,
+                .build_relative = build_relative,
                 .command = entry.at("command").get<std::string>(),
             };
 
@@ -273,13 +285,31 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database) {
 
 int main(int argc, char* argv[]) {
     init_logging("nixja-scan-deps", spdlog::level::debug);
-    if (argc != 2) {
-        std::cerr << "Usage: nixja-scan-deps COMPILATION_DATABASE\n";
+
+    fs::path build_root = ".";
+
+    int opt;
+    while ((opt = getopt(argc, argv, "C:")) != -1) {
+        switch (opt) {
+        case 'C':
+            build_root = optarg;
+            break;
+
+        default:
+            std::cerr << "Usage: nixja-scan-deps [-C DIR] COMPILATION_DATABASE\n";
+            return 1;
+        }
+    }
+
+    if (argc - optind != 1) {
+        std::cerr << "Usage: nixja-scan-deps [-C DIR] COMPILATION_DATABASE\n";
         return 1;
     }
 
     // TODO: I use the following pattern a lot. I could replace it with a macro
-    const auto result = nixja_scan_deps(argv[1]);
+    const auto result = nixja_scan_deps(
+        argv[optind],
+        build_root);
 
     if (!result.has_value()) {
         spdlog::error(result.error());
