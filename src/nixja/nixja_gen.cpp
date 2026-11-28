@@ -874,7 +874,6 @@ Result<void> topo_process(
 
     clang::DiagnosticOptions diagnostic_options;
     auto diagnostics = clang::CompilerInstance::createDiagnostics(*llvm::vfs::getRealFileSystem(), diagnostic_options);
-    clang::driver::Driver compiler("clang++", llvm::sys::getDefaultTargetTriple(), *diagnostics);
     size_t processed = 0;
     while (!queue.empty()) {
         std::vector<const Edge*> dynamic_edges;
@@ -890,6 +889,9 @@ Result<void> topo_process(
             llvm::SmallVector<const char*> args;
             llvm::cl::TokenizeGNUCommandLine(edge->EvaluateCommand(), saver, args);
             diagnostics->Reset();
+            // A Driver caches compilation state; do not reuse it after the
+            // argument storage for the preceding edge has been destroyed.
+            clang::driver::Driver compiler("clang++", llvm::sys::getDefaultTargetTriple(), *diagnostics);
             const bool dynamic = is_compile_command(compiler, args);
 
             {
