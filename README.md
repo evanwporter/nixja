@@ -8,7 +8,9 @@ If it wasn't obvious this is my WIP take on nix-ninja.
 
 This is good for CI builds where the /nix/store/ is kept between runs.
 
-The major downside, and why its not good for local builds is that every run we need scan every source file for dependencies. This necessary for purity.
+The major downside, and why its not good for local builds is that every run we need scan every source file for dependencies. This necessary for purity. Luckily scanning is pretty fast (even for large repos).
+
+The hope is to maintain first class support for meson and cmake.
 
 ## Rationale
 
