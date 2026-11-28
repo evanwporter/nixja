@@ -201,3 +201,37 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         : "";
     return fmt::format("{} -i {} -o {}{} -C {} -- {}", shell_quote(task_command.string()), inputs, outputs, input_directory, shell_quote(spec.build_relative.string()), shell_quote(spec.command));
 }
+
+bool is_within(const fs::path& path, const fs::path& root) {
+    const auto relative = path.lexically_normal()
+                              .lexically_relative(root.lexically_normal());
+
+    return !relative.empty()
+        && !relative.is_absolute()
+        && *relative.begin() != "..";
+}
+
+Result<fs::path> to_project_path(
+    const fs::path& path,
+    const fs::path& source_root,
+    const fs::path& build_root) {
+
+    const auto absolute = (build_root / path).lexically_normal();
+
+    if (!is_within(absolute, source_root))
+        return Err("Path is outside source root: {}", path.string());
+
+    return absolute.lexically_relative(build_root);
+}
+
+Result<fs::path> to_output_path(
+    const fs::path& path,
+    const fs::path& build_root) {
+
+    const auto absolute = (build_root / path).lexically_normal();
+
+    if (!is_within(absolute, build_root) || absolute == build_root)
+        return Err("Output is outside build directory: {}", path.string());
+
+    return absolute.lexically_relative(build_root);
+}

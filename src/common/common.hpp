@@ -210,3 +210,17 @@ std::vector<StoreFile> add_dependencies_to_store(
 
     return store_paths;
 }
+
+/// Determine whether one path is lexically contained within another.
+bool is_within(const std::filesystem::path& path, const std::filesystem::path& root);
+
+/// Convert any absolute or relative project path into a normalized path relative to `build_root`.
+Result<std::filesystem::path> to_project_path(
+    const std::filesystem::path& path,
+    const std::filesystem::path& source_root,
+    const std::filesystem::path& build_root);
+
+/// Outputs have the additional restriction that they must be inside `build_root`.
+Result<std::filesystem::path> to_output_path(
+    const std::filesystem::path& path,
+    const std::filesystem::path& build_root);
