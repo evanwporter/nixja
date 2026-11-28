@@ -528,6 +528,11 @@ Result<void> process_static_edge(
             TRY(validate_input_path(
                 path, source_root, build_root, store));
 
+            // CMake uses the build directory itself as an order-only marker
+            // behind a phony edge. The task creates this directory directly.
+            if (path == ".")
+                continue;
+
             // Its already in the nix store
             if (path.is_absolute()) {
                 const auto [root, subpath] = store->toStorePath(path.string());
