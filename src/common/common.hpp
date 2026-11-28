@@ -166,11 +166,12 @@ std::string arguments_after_separator(int argc, char* argv[]);
 /// Determine whether one path is lexically contained within another.
 bool is_within(const std::filesystem::path& path, const std::filesystem::path& root);
 
-/// Convert any absolute or relative project path into a normalized path relative to `build_root`.
+/// Normalize project paths relative to `build_root`, preserving absolute Nix store paths.
 Result<std::filesystem::path> to_project_path(
     const std::filesystem::path& path,
     const std::filesystem::path& source_root,
-    const std::filesystem::path& build_root);
+    const std::filesystem::path& build_root,
+    const nix::ref<nix::Store>& store);
 
 /// Outputs have the additional restriction that they must be inside `build_root`.
 Result<std::filesystem::path> to_output_path(
@@ -215,3 +216,42 @@ Result<std::vector<StoreFile>> add_dependencies_to_store(
 
     return store_paths;
 }
+
+/// Determine whether a path is lexically contained within root.
+bool is_within(
+    const std::filesystem::path& path,
+    const std::filesystem::path& root);
+
+/// Normalize a path to either:
+/// - a relative path from build_root to a location under source_root
+/// - an absolute Nix store path
+///
+/// Does not check existence.
+Result<std::filesystem::path> normalize_path(
+    const std::filesystem::path& path,
+    const std::filesystem::path& source_root,
+    const std::filesystem::path& build_root,
+    const nix::ref<nix::Store>& store);
+
+/// Validate an existing, normalized input path.
+Result<void> validate_input_path(
+    const std::filesystem::path& path,
+    const std::filesystem::path& source_root,
+    const std::filesystem::path& build_root,
+    const nix::ref<nix::Store>& store);
+
+/// Validate a normalized output path.
+/// Does not require the output to exist.
+Result<void> validate_output_path(
+    const std::filesystem::path& path,
+    const std::filesystem::path& source_root,
+    const std::filesystem::path& build_root,
+    const nix::ref<nix::Store>& store);
+
+/// Import a validated local input into the Nix store.
+/// Preserves its logical location relative to source_root.
+Result<StoreFile> add_input_to_store(
+    const std::filesystem::path& path,
+    const nix::ref<nix::Store>& store,
+    const std::filesystem::path& source_root,
+    const std::filesystem::path& build_root);

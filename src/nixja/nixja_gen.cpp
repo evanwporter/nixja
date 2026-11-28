@@ -532,22 +532,46 @@ Result<void> process_static_edge(
 
     std::vector<const Node*> source_inputs;
     source_inputs.reserve(collector.inputs().size());
+    std::vector<std::string> store_inputs;
 
     for (const Node* input : collector.inputs()) {
         const Edge* producer = input->in_edge();
 
+        if (producer && producer->is_phony())
+            continue;
+
+        const auto path = TRY(normalize_path(
+            input->path(), source_root, build_root, store));
+
         // If this file has no producer then its a source file and
         // needs to be added to the store.
         if (producer == nullptr) {
-            source_inputs.push_back(input);
+            TRY(validate_input_path(
+                path, source_root, build_root, store));
+
+            // Its already in the nix store
+            if (path.is_absolute()) {
+                const auto [root, subpath] = store->toStorePath(path.string());
+
+                store_inputs.push_back(
+                    fs::path(store->printStorePath(root))
+                        .filename()
+                        .string());
+            } else {
+                task_spec.inputs.push_back(
+                    TRY(add_dependency_to_store(
+                        path, store, source_root, build_root)));
+            }
+
             continue;
         }
 
         // Otherwise a previous build edge / derivation produced it, and so
         // we need to obtain the output path of the derivation.
-        const auto path = TRY(to_output_path(
-            input->path(),
-            build_root));
+        // In other words this is a output path of another edge and has not been built yet
+
+        TRY(validate_output_path(
+            path, source_root, build_root, store));
 
         task_spec.inputs.emplace_back(
             fs::path(edge_map[producer->id_].output_path) / path,
@@ -563,17 +587,16 @@ Result<void> process_static_edge(
         stored_source_inputs.begin(),
         stored_source_inputs.end());
 
-    for (const auto output : edge->outputs_) {
-        fs::path path = output->path();
-        if (path.is_absolute()) {
-            path = path.lexically_relative(source_root / build_relative);
-            if (path.empty() || *path.begin() == "..")
-                return Err("Output is outside the build directory: {}", output->path());
-        }
-        path = path.lexically_normal();
-        if (std::find(task_spec.outputs.begin(), task_spec.outputs.end(), path) == task_spec.outputs.end())
-            task_spec.outputs.push_back(path);
+    for (const auto* output : edge->outputs_) {
+        const auto path = TRY(normalize_path(
+            output->path(), source_root, build_root, store));
+
+        TRY(validate_output_path(
+            path, source_root, build_root, store));
+
+        task_spec.outputs.push_back(path);
     }
+
     task_spec.build_relative = build_relative;
     task_spec.command = TRY(parseCommand(
                                 edge->EvaluateCommand(), source_root, source_store_path, store))
@@ -605,6 +628,8 @@ Result<void> process_static_edge(
     json inputSrcs = json::array({
         fs::path(store->printStorePath(task_store_path)).filename().string(),
     });
+    for (const auto& input : store_inputs)
+        inputSrcs.push_back(input);
     for (const auto& input : task_spec.inputs) {
         if (!store->isInStore(input.source_store_path.string()))
             continue;
@@ -669,35 +694,30 @@ Result<void> process_dynamic_edges(
 
         /// Files that the ninja build edge produces when it runs
         json edge_outputs = json::array();
+
         for (const auto* output : edge->outputs_) {
-            const auto path = TRY(to_output_path(
-                output->path(),
-                build_root));
+            const auto path = TRY(normalize_path(
+                output->path(), source_root, build_root, store));
+
+            TRY(validate_output_path(
+                path, source_root, build_root, store));
 
             edge_outputs.push_back(path.generic_string());
         }
 
         auto parsed = TRY(parseCommand(edge->EvaluateCommand(), source_root, source_store_path, store));
 
-        fs::path input_file = edge->inputs_.front()->path();
+        const auto* input = edge->inputs_.front();
 
-        // Convert absolute paths under source_root in the command to relative paths
-        // FIXME: there's a lot of ways this could go wrong
-        {
-            // CMake emits absolute source-tree paths, which do not exist in the builder.
-            const std::string source_prefix = source_root.string() + "/";
-            const std::string relative_prefix = fs::path(".").lexically_relative(build_relative).generic_string() + "/";
-            size_t position = 0;
-            while ((position = parsed.command.find(source_prefix, position)) != std::string::npos) {
-                parsed.command.replace(position, source_prefix.size(), relative_prefix);
-                position += relative_prefix.size();
-            }
-            if (input_file.is_absolute()) {
-                const auto relative = input_file.lexically_relative(source_root);
-                if (!relative.empty() && *relative.begin() != "..")
-                    input_file = fs::path(".").lexically_relative(build_relative) / relative;
-            }
-        }
+        const auto input_file = TRY(normalize_path(
+            input->path(), source_root, build_root, store));
+
+        if (input->in_edge())
+            TRY(validate_output_path(
+                input_file, source_root, build_root, store));
+        else
+            TRY(validate_input_path(
+                input_file, source_root, build_root, store));
 
         database.push_back({
             { "directory", (source_root / build_relative).lexically_normal().string() },
@@ -722,9 +742,11 @@ Result<void> process_dynamic_edges(
             if (!producer || producer->is_phony())
                 continue;
 
-            const auto path = TRY(to_output_path(
-                input->path(),
-                build_root));
+            const auto path = TRY(normalize_path(
+                input->path(), source_root, build_root, store));
+
+            TRY(validate_output_path(
+                path, source_root, build_root, store));
 
             const auto destination = (build_relative / path).lexically_normal();
 

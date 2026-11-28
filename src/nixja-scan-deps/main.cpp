@@ -1,7 +1,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <stdexcept>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -49,36 +48,21 @@ Result<Dependencies> classify_dependencies(
     Dependencies result;
 
     for (const auto& dependency : dependencies) {
-        const auto absolute = (build_root / dependency).lexically_normal();
+        const auto path = TRY(normalize_path(
+            dependency, source_root, build_root, store));
 
-        // Dependencies reported by the scanner must exist.
-        std::error_code ec;
+        TRY(validate_input_path(
+            path, source_root, build_root, store));
 
-        if (!fs::is_regular_file(absolute, ec))
-            return Err(
-                "Invalid dependency file: {}",
-                absolute.string());
-
-        // Existing Nix store dependency.
-        if (store->isInStore(absolute.string())) {
-            const auto [store_path, sub_path] = store->toStorePath(absolute.string());
+        // Absolute means its a nix store path
+        if (path.is_absolute()) {
+            const auto [root, subpath] = store->toStorePath(path.string());
 
             result.store.insert(
-                store->printStorePath(store_path));
-
-            continue;
+                store->printStorePath(root));
+        } else {
+            result.local.insert(path.generic_string());
         }
-
-        // Local project dependency.
-        if (is_within(absolute, source_root)) {
-            result.local.insert(absolute.generic_string());
-            continue;
-        }
-
-        // External host dependency.
-        return Err(
-            "Dependency is outside both source root and Nix store: {}",
-            absolute.string());
     }
 
     return result;
@@ -92,8 +76,9 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
 
         if (!is_within(build_root, source_root))
             return Err(
-                "Build directory is outside source root: {}",
-                build_root.string());
+                "Build directory ({}) is outside source root ({})",
+                build_root.string(),
+                source_root.string());
 
         if (!fs::is_directory(build_root))
             return Err(
@@ -309,7 +294,7 @@ int main(int argc, char* argv[]) {
     // TODO: I use the following pattern a lot. I could replace it with a macro
     const auto result = nixja_scan_deps(
         argv[optind],
-        build_root);
+        fs::absolute(build_root).lexically_normal());
 
     if (!result.has_value()) {
         spdlog::error(result.error());
