@@ -166,19 +166,7 @@ std::string arguments_after_separator(int argc, char* argv[]);
 /// Determine whether one path is lexically contained within another.
 bool is_within(const std::filesystem::path& path, const std::filesystem::path& root);
 
-/// Normalize project paths relative to `build_root`, preserving absolute Nix store paths.
-Result<std::filesystem::path> to_project_path(
-    const std::filesystem::path& path,
-    const std::filesystem::path& source_root,
-    const std::filesystem::path& build_root,
-    const nix::ref<nix::Store>& store);
-
-/// Outputs have the additional restriction that they must be inside `build_root`.
-Result<std::filesystem::path> to_output_path(
-    const std::filesystem::path& path,
-    const std::filesystem::path& build_root);
-
-/// Import an existing project file into the Nix store.
+/// Import a validated local input into the Nix store.
 Result<StoreFile> add_dependency_to_store(
     const std::filesystem::path& dependency,
     const nix::ref<nix::Store>& store,
@@ -217,10 +205,10 @@ Result<std::vector<StoreFile>> add_dependencies_to_store(
     return store_paths;
 }
 
-/// Determine whether a path is lexically contained within root.
-bool is_within(
+/// Map a build-relative output to a path inside a derivation output.
+std::filesystem::path output_store_path(
     const std::filesystem::path& path,
-    const std::filesystem::path& root);
+    const std::filesystem::path& build_relative);
 
 /// Normalize a path to either:
 /// - a relative path from build_root to a location under source_root
@@ -247,11 +235,3 @@ Result<void> validate_output_path(
     const std::filesystem::path& source_root,
     const std::filesystem::path& build_root,
     const nix::ref<nix::Store>& store);
-
-/// Import a validated local input into the Nix store.
-/// Preserves its logical location relative to source_root.
-Result<StoreFile> add_input_to_store(
-    const std::filesystem::path& path,
-    const nix::ref<nix::Store>& store,
-    const std::filesystem::path& source_root,
-    const std::filesystem::path& build_root);
