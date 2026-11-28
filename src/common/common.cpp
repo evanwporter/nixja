@@ -201,3 +201,158 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         : "";
     return fmt::format("{} -i {} -o {}{} -C {} -- {}", shell_quote(task_command.string()), inputs, outputs, input_directory, shell_quote(spec.build_relative.string()), shell_quote(spec.command));
 }
+
+bool is_within(const fs::path& path, const fs::path& root) {
+    const auto relative = path.lexically_normal()
+                              .lexically_relative(root.lexically_normal());
+
+    return !relative.empty()
+        && !relative.is_absolute()
+        && *relative.begin() != "..";
+}
+
+fs::path output_store_path(const fs::path& path, const fs::path& build_relative) {
+    if (!path.empty() && *path.begin() == "..")
+        return fs::path(".nixja-project") / (build_relative / path).lexically_normal();
+    return path;
+}
+
+Result<fs::path> normalize_path(
+    const fs::path& path,
+    const fs::path& source_root,
+    const fs::path& build_root,
+    const nix::ref<nix::Store>& store) {
+
+    if (path.empty())
+        return Err("Cannot normalize an empty path");
+
+    const auto absolute = (build_root / path).lexically_normal();
+
+    if (store->isInStore(absolute.string()))
+        return absolute;
+
+    if (!is_within(absolute, source_root))
+        return Err(
+            "Path is outside source root and Nix store: {}",
+            absolute.string());
+
+    return absolute.lexically_relative(build_root);
+}
+
+Result<void> validate_input_path(
+    const fs::path& path,
+    const fs::path& source_root,
+    const fs::path& build_root,
+    const nix::ref<nix::Store>& store) {
+
+    const auto absolute = build_root / path;
+
+    std::error_code ec;
+    const auto canonical_root = fs::canonical(source_root, ec);
+    if (ec)
+        return Err("Cannot resolve source root '{}': {}", source_root.string(), ec.message());
+    const auto canonical = fs::canonical(absolute, ec);
+
+    if (ec)
+        return Err(
+            "Cannot resolve input path '{}': {}",
+            absolute.string(),
+            ec.message());
+
+    if (!is_within(canonical, canonical_root)
+        && !store->isInStore(canonical.string()))
+        return Err(
+            "Input resolves outside source root and Nix store: {} -> {}",
+            absolute.string(),
+            canonical.string());
+
+    return { };
+}
+
+Result<void> validate_output_path(
+    const fs::path& path,
+    const fs::path& source_root,
+    const fs::path& build_root,
+    const nix::ref<nix::Store>& store) {
+
+    const auto absolute = build_root / path;
+
+    if (store->isInStore(absolute.string()))
+        return Err(
+            "Output cannot be in the Nix store: {}",
+            absolute.string());
+
+    std::error_code ec;
+    const auto canonical_root = fs::canonical(source_root, ec);
+    if (ec)
+        return Err("Cannot resolve source root '{}': {}", source_root.string(), ec.message());
+    const auto status = fs::symlink_status(absolute, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Err("Cannot inspect output path '{}': {}", absolute.string(), ec.message());
+    if (fs::is_symlink(status)) {
+        (void)fs::canonical(absolute, ec);
+        if (ec)
+            return Err("Cannot resolve output symlink '{}': {}", absolute.string(), ec.message());
+    }
+    ec.clear();
+    const auto canonical = fs::weakly_canonical(absolute, ec);
+
+    if (ec)
+        return Err(
+            "Cannot resolve output path '{}': {}",
+            absolute.string(),
+            ec.message());
+
+    if (store->isInStore(canonical.string()))
+        return Err(
+            "Output resolves into the Nix store: {}",
+            canonical.string());
+
+    if (!is_within(canonical, canonical_root))
+        return Err(
+            "Output resolves outside source root: {}",
+            canonical.string());
+
+    if (canonical == canonical_root)
+        return Err("Output cannot be the source root");
+
+    return { };
+}
+
+Result<StoreFile> add_dependency_to_store(
+    const fs::path& path,
+    const nix::ref<nix::Store>& store,
+    const fs::path& source_root,
+    const fs::path& build_root) {
+
+    if (path.is_absolute())
+        return Err(
+            "Expected a local dependency: {}",
+            path.string());
+
+    TRY(validate_input_path(
+        path, source_root, build_root, store));
+
+    const auto absolute = (build_root / path).lexically_normal();
+
+    const auto file = fs::canonical(absolute);
+
+    try {
+        const auto stored = store->addToStore(
+            nixja_store_name(
+                absolute.filename().string(),
+                "nixja-scan-deps"),
+            nix::makeFSSourceAccessor(file),
+            nix::ContentAddressMethod::Raw::NixArchive);
+
+        return StoreFile {
+            .source_store_path = store->printStorePath(stored),
+            .file_relative = absolute.lexically_relative(source_root),
+        };
+    } catch (const std::exception& error) {
+        return Err(
+            "Failed to import dependency '{}': {}",
+            absolute.string(),
+            error.what());
+    }
+}

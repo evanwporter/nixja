@@ -143,7 +143,7 @@ Result<void> fixupPhase(
     return { };
 }
 
-Result<void> installPhase(const std::vector<fs::path> outputs) {
+Result<void> installPhase(const std::vector<fs::path> outputs, const fs::path& build_relative) {
     const char* out_env = std::getenv("out");
     if (!out_env)
         return Err("[nixja-task] out is not set");
@@ -152,7 +152,7 @@ Result<void> installPhase(const std::vector<fs::path> outputs) {
     TRY_EC(fs::create_directories(out));
 
     for (const auto& output : outputs) {
-        const fs::path destination = out / output;
+        const fs::path destination = out / output_store_path(output, build_relative);
         TRY_EC(fs::create_directories(destination.parent_path()));
         TRY_EC(fs::copy_file(output, destination));
     }
@@ -180,7 +180,7 @@ Result<void> nixja_task(
     TRY(linkPhase(store_files, nix_build_top, build_relative));
     TRY(buildPhase(store_files, outputs, nix_build_top, build_relative, command));
     TRY(fixupPhase(store_files, outputs));
-    TRY(installPhase(outputs));
+    TRY(installPhase(outputs, build_relative));
 
     return { };
 }
