@@ -211,12 +211,6 @@ bool is_within(const fs::path& path, const fs::path& root) {
         && *relative.begin() != "..";
 }
 
-fs::path output_store_path(const fs::path& path, const fs::path& build_relative) {
-    if (!path.empty() && *path.begin() == "..")
-        return fs::path(".nixja-project") / (build_relative / path).lexically_normal();
-    return path;
-}
-
 Result<fs::path> normalize_path(
     const fs::path& path,
     const fs::path& source_root,

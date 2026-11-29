@@ -205,11 +205,6 @@ Result<std::vector<StoreFile>> add_dependencies_to_store(
     return store_paths;
 }
 
-/// Map a build-relative output to a path inside a derivation output.
-std::filesystem::path output_store_path(
-    const std::filesystem::path& path,
-    const std::filesystem::path& build_relative);
-
 /// Normalize a path to either:
 /// - a relative path from build_root to a location under source_root
 /// - an absolute Nix store path

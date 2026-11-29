@@ -113,4 +113,3 @@
 
 51. Strip `ClangScanDeps.cpp` some more of unused stuff
 
-52. Think about why we need `output-store-path`

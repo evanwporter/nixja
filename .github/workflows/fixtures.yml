@@ -67,4 +67,4 @@ jobs:
                   EXPECTED: ${{ matrix.fixture.expected }}
               run: |
                   nix run .#nixja -- -C "./tests/data/$FOLDER/build/" "$TARGET"
-                  printf '%s\n' "$EXPECTED" | cmp - <("./result/$TARGET")
+                  printf '%s\n' "$EXPECTED" | cmp - <("./result/tests/data/$FOLDER/build/$TARGET")

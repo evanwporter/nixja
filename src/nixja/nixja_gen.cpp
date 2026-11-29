@@ -547,7 +547,7 @@ Result<void> process_static_edge(
             path, source_root, build_root, store));
 
         task_spec.inputs.emplace_back(
-            fs::path(edge_map[producer->id_].output_path) / output_store_path(path, build_relative),
+            fs::path(edge_map[producer->id_].output_path) / (build_relative / path).lexically_normal(),
             (build_relative / path).lexically_normal());
     }
 
@@ -730,7 +730,7 @@ Result<void> process_dynamic_edges(
 
             const auto destination = (build_relative / path).lexically_normal();
 
-            const auto reference = fs::path(edge_map[producer->id_].output_path) / output_store_path(path, build_relative);
+            const auto reference = fs::path(edge_map[producer->id_].output_path) / (build_relative / path).lexically_normal();
 
             linkPhase += fmt::format(
                 // create all the directories up to destination path

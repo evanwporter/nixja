@@ -152,7 +152,7 @@ Result<void> installPhase(const std::vector<fs::path> outputs, const fs::path& b
     TRY_EC(fs::create_directories(out));
 
     for (const auto& output : outputs) {
-        const fs::path destination = out / output_store_path(output, build_relative);
+        const fs::path destination = out / (build_relative / output).lexically_normal();
         TRY_EC(fs::create_directories(destination.parent_path()));
         TRY_EC(fs::copy_file(output, destination));
     }
