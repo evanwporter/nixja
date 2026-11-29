@@ -24,7 +24,7 @@ using json = nlohmann::json;
 namespace fs = expected_fs;
 
 // TODO: This can be made simpler
-void run_command(const std::vector<std::string>& args) {
+Result<void> run_command(const std::vector<std::string>& args) {
     std::vector<char*> argv;
 
     for (const auto& arg : args)
@@ -36,7 +36,7 @@ void run_command(const std::vector<std::string>& args) {
 
     if (pid == -1)
         // TODO: error
-        throw std::runtime_error("fork() failed");
+        return Err("fork() failed");
 
     if (pid == 0) {
         execvp(argv[0], argv.data());
@@ -49,7 +49,9 @@ void run_command(const std::vector<std::string>& args) {
         throw std::runtime_error("waitpid() failed");
 
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
-        throw std::runtime_error("Command failed: " + args[0]);
+        return Err("Command failed: {}", fmt::join(args, " "));
+
+    return { };
 }
 
 // TODO: allow specifying a store that's not /nix/store
@@ -81,7 +83,7 @@ Result<void> nixja(const std::string& target, const fs::path& requested_dir) {
 
     // Building this one derivation causes Nix to resolve the generator's
     // dynamic output and build the derivation it emits.
-    run_command({ "nix", "build", "--print-build-logs", "--extra-experimental-features", "ca-derivations dynamic-derivations", "--show-trace", "--out-link", "result", drv_path + "^out" });
+    TRY(run_command({ "nix", "build", "--print-build-logs", "--extra-experimental-features", "ca-derivations dynamic-derivations", "--show-trace", "--out-link", "result", drv_path + "^out" }));
 
     return { };
 }
