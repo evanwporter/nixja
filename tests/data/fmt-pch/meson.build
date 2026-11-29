@@ -6,5 +6,5 @@ fmt = dependency('fmt', required: true)
 
 executable('hello', 'main.cpp',
   dependencies: fmt,
-  cpp_pch: 'pch.hpp'
+  cpp_pch: 'include/pch.hpp'
 )
