@@ -57,164 +57,23 @@
 
 			# Builder for a single scanned Ninja edge.
 			nixja-task =
-				final.stdenv.mkDerivation {
-					name = "nixja-task";
-					src = self;
-
-					nativeBuildInputs =
-						final.corePackages
-						++ [
-							final.cmake
-							final.pkg-config
-						];
-
-					buildInputs = [
-						final.argparse
-						final.fmt
-						final.spdlog
-						final.libblake3
-						final.nlohmann_json
-						final.nix
-						final.llvmPackages_22.llvm
-						final.llvmPackages_22.clang
-						final.llvmPackages_22.clang-unwrapped
-						final.tree-sitter
-						(tree-sitter-bash final)
-					];
-
-					buildFlags = ["nixja-task"];
-					cmakeFlags = ["-DNIXJA_BUILD_TESTS=OFF"];
-
-					installPhase = ''
-            					runHook preInstall
-            					install -Dm755 src/nixja-task/nixja-task "$out/bin/nixja-task"
-            					runHook postInstall
-          '';
+				import ./nix/nixja-task.nix {
+					pkgs = final;
+					inherit self tree-sitter-bash;
 				};
 
 			# C++ dependency scanner
 			nixja-scan-deps =
-				final.stdenv.mkDerivation {
-					name = "nixja-scan-deps";
-
-					src = self;
-
-					nativeBuildInputs =
-						final.corePackages
-						++ [
-							final.cmake
-							final.makeWrapper
-							final.pkg-config
-						];
-
-					buildInputs = [
-						final.argparse
-						final.fmt
-						final.spdlog
-						final.libblake3
-						final.nlohmann_json
-						final.nix
-						final.llvmPackages_22.llvm
-						final.llvmPackages_22.clang
-						final.llvmPackages_22.clang-unwrapped
-						final.tree-sitter
-						(tree-sitter-bash final)
-					];
-
-					cmakeFlags = [
-						"-DNIXJA_BUILD_TESTS=OFF"
-						"-DnixjaTask=${final.nixja-task}/bin/nixja-task"
-					];
-					buildFlags = ["nixja-scan-deps"];
-
-					installPhase = ''
-            						runHook preInstall
-            						install -Dm755 src/nixja-scan-deps/nixja-scan-deps "$out/bin/nixja-scan-deps"
-            						runHook postInstall
-          '';
-
-					postFixup = ''
-                                    # Match the system include environment used by nixpkgs' clang tools.
-                                    includePaths() {
-                                        local language="$1" path="" after="" flag
-                                        shift
-                                        while (( $# )); do
-                                            flag="$1"
-                                            shift
-                                            case "$flag" in
-                                                -isystem) path="''${path:+$path:}$1"; shift ;;
-                                                -cxx-isystem)
-                                                    if [[ "$language" == c++ ]]; then
-                                                        path="''${path:+$path:}$1"
-                                                    fi
-                                                    shift ;;
-                                                -idirafter) after="''${after:+$after:}$1"; shift ;;
-                                            esac
-                                        done
-                                        printf '%s' "''${path}''${path:+''${after:+:}}''${after}"
-                                    }
-                                    libcFlags=$(cat ${final.llvmPackages_22.clang}/nix-support/libc-cflags)
-                                    cxxFlags=$(cat ${final.llvmPackages_22.clang}/nix-support/libcxx-cxxflags)
-                                    cIncludes=$(includePaths c $libcFlags)
-                                    cxxIncludes=$(includePaths c++ $cxxFlags $libcFlags)
-            						wrapProgram $out/bin/nixja-scan-deps \
-            							--prefix PATH : ${final.corePath} \
-                                                        --prefix C_INCLUDE_PATH : "$cIncludes" \
-                                                        --prefix CPLUS_INCLUDE_PATH : "$cxxIncludes"
-          '';
+				import ./nix/nixja-scan-deps.nix {
+					pkgs = final;
+					inherit self tree-sitter-bash;
 				};
 
 			# C++ driver
 			nixja =
-				final.stdenv.mkDerivation {
-					name = "nixja";
-
-					src = self;
-
-					nativeBuildInputs =
-						final.corePackages
-						++ [
-							final.cmake
-							final.makeWrapper
-							final.pkg-config
-						];
-
-					buildInputs = with final; [
-						argparse
-						fmt
-						spdlog
-						libblake3
-						nlohmann_json
-						nix
-						llvmPackages_22.llvm
-						llvmPackages_22.clang
-						llvmPackages_22.clang-unwrapped
-						tree-sitter
-						(tree-sitter-bash final)
-					];
-
-					buildFlags = ["nixja"];
-
-					cmakeFlags = [
-						"-DNIXJA_BUILD_TESTS=OFF"
-						"-DnixjaScanDeps=${final.nixja-scan-deps}/bin/nixja-scan-deps"
-						"-DnixjaTask=${final.nixja-task}/bin/nixja-task"
-					];
-
-					installPhase = ''
-            						runHook preInstall
-            						install -Dm755 src/nixja/nixja "$out/bin/nixja"
-            						runHook postInstall
-          '';
-
-					postFixup = ''
-            wrapProgram $out/bin/nixja \
-                --prefix PATH : ${final.lib.makeBinPath [
-								final.nix
-								final.nixja-scan-deps
-								final.nixja-task
-							]}:${final.corePath}
-          '';
+				import ./nix/nixja.nix {
+					pkgs = final;
+					inherit self tree-sitter-bash;
 				};
 		};
 
@@ -275,6 +134,7 @@
 											gtest
 											tree-sitter
 											(tree-sitter-bash pkgs)
+											muon
 
 											# Nix
 											nix
