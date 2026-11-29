@@ -199,7 +199,7 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
     const std::string input_directory = spec.source_store_path.has_value()
         ? " -d " + shell_quote(spec.source_store_path->string())
         : "";
-    return fmt::format("{} -i {} -o {}{} -C {} -- {}", shell_quote(task_command.string()), inputs, outputs, input_directory, shell_quote(spec.build_relative.string()), shell_quote(spec.command));
+    return fmt::format("{} -i {} -o {}{} -C {}{} -- {}", shell_quote(task_command.string()), inputs, outputs, input_directory, shell_quote(spec.build_relative.string()), spec.phony ? " --phony" : "", shell_quote(spec.command));
 }
 
 bool is_within(const fs::path& path, const fs::path& root) {

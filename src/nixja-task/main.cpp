@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -8,10 +9,12 @@
 
 #include <argparse/argparse.hpp>
 #include <expected_fs/expected_fs.hpp>
+#include <spdlog/spdlog.h>
 
 #include "common.hpp"
 #include "elf.hpp"
 #include "libpatchelf.h"
+#include "logging.hpp"
 
 namespace fs = expected_fs;
 
@@ -160,16 +163,38 @@ Result<void> installPhase(const std::vector<fs::path> outputs, const fs::path& b
     return { };
 }
 
+Result<void> installPhonyOutputs(const std::vector<StoreFile>& inputs, const std::vector<fs::path>& outputs, const fs::path& build_relative) {
+    const char* out_env = std::getenv("out");
+    if (!out_env)
+        return Err("[nixja-task] out is not set");
+    const fs::path out = out_env;
+
+    TRY_EC(fs::create_directories(out));
+
+    for (const auto& output : outputs) {
+        const auto relative = (build_relative / output).lexically_normal();
+        // Match linkPhase's last-input-wins behavior for duplicate paths.
+        const auto input = std::find_if(inputs.rbegin(), inputs.rend(), [&](const auto& file) {
+            return file.file_relative.lexically_normal() == relative;
+        });
+        if (input == inputs.rend())
+            return Err("[nixja-task] No input for phony output: {}", output.string());
+        const auto destination = out / relative;
+        TRY_EC(fs::create_directories(destination.parent_path()));
+        TRY_EC(fs::copy_file(input->source_store_path, destination));
+    }
+    return { };
+}
+
 Result<void> nixja_task(
     const std::vector<std::string>& inputs,
     const std::vector<fs::path>& outputs,
     const fs::path& build_relative,
-    const std::string& command) {
+    const std::string& command,
+    bool phony) {
 
-    const char* nix_build_top_env = std::getenv("NIX_BUILD_TOP");
-    if (!nix_build_top_env)
-        return Err("[nixja-task] NIX_BUILD_TOP is not set. Are you in a derivation?\n");
-    const fs::path nix_build_top = nix_build_top_env;
+    spdlog::debug("Build relative: {}", build_relative.string());
+    spdlog::debug("Command: {}", command);
 
     std::vector<StoreFile> store_files;
     store_files.reserve(inputs.size());
@@ -177,9 +202,28 @@ Result<void> nixja_task(
     for (const auto& input : inputs)
         store_files.push_back(TRY(parseStoreFile(input)));
 
+    for (const auto& output : outputs)
+        spdlog::debug("Expected output: {}", output.string());
+
+    if (phony)
+        return installPhonyOutputs(store_files, outputs, build_relative);
+
+    const char* nix_build_top_env = std::getenv("NIX_BUILD_TOP");
+    if (!nix_build_top_env)
+        return Err("[nixja-task] NIX_BUILD_TOP is not set. Are you in a derivation?\n");
+
+    const fs::path nix_build_top = nix_build_top_env;
+    spdlog::debug("Build root: {}", nix_build_top.string());
+
+    spdlog::debug("Starting link phase");
     TRY(linkPhase(store_files, nix_build_top, build_relative));
+
+    spdlog::debug("Starting build phase");
     TRY(buildPhase(store_files, outputs, nix_build_top, build_relative, command));
+    spdlog::debug("Starting fixup phase");
     TRY(fixupPhase(store_files, outputs));
+
+    spdlog::debug("Starting install phase");
     TRY(installPhase(outputs, build_relative));
 
     return { };
@@ -187,8 +231,11 @@ Result<void> nixja_task(
 
 int main(int argc, char* argv[]) {
 
+    init_logging("nixja-task");
+
     /// Combine following block with nixja-scan-deps
-    std::vector<std::string> inputs;
+    std::vector<std::string>
+        inputs;
     std::vector<std::string> outputs;
 
     std::vector<std::string>* current_list = nullptr;
@@ -203,13 +250,16 @@ int main(int argc, char* argv[]) {
 
     /// The Ninja working directory relative to project_root.
     fs::path build_relative = ".";
+    bool phony = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
 
         if (arg == "--")
             break;
-        else if (arg == "-i") {
+        else if (arg == "--phony") {
+            phony = true;
+        } else if (arg == "-i") {
             current_list = &inputs;
         } else if (arg == "-o") {
             current_list = &outputs;
@@ -242,7 +292,8 @@ int main(int argc, char* argv[]) {
         inputs,
         output_paths,
         build_relative,
-        command);
+        command,
+        phony);
 
     if (!result) {
         std::cerr << result.error() << '\n';

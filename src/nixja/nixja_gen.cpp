@@ -380,6 +380,18 @@ Result<Command> parseCommand(
     return result;
 }
 
+// Phony processing
+// Original graph                  Expanded graph
+//
+//   a.o     b.o                     a.o     b.o
+//     \     /                         \     /
+//      \   /                           \   /
+//     objects (phony)                   hello
+//         |
+//     prepare (phony)
+//         |
+//       hello
+
 /**
  * @brief Creates a Nix derivation for a Ninja build edge.
  *
@@ -411,6 +423,7 @@ Result<void> create_derivation(
     inputSrcs.push_back(
         fs::path(source_store_path).filename().string());
 
+    /// HACK: This wouldn't be necessary if we used the nix generated binary + wrapper.
     if (nixja_scan_deps_path.is_absolute())
         inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
     if (nixja_task_path.is_absolute())
@@ -432,7 +445,7 @@ Result<void> create_derivation(
         collector.VisitNode(current->outputs_.front());
         for (const Node* node : collector.inputs()) {
             const Edge* producer = node->in_edge();
-            if (!producer)
+            if (!producer || producer->is_phony())
                 continue;
             const auto& derivation = edge_map[producer->id_];
             auto& input = inputDrvs[derivation.derivation_path];
@@ -506,6 +519,7 @@ Result<void> process_static_edge(
         '_');
 
     TaskSpec task_spec;
+    task_spec.phony = edge->is_phony();
 
     /// Tracks source files (ie: files that already exist and don't need to be created by
     /// a ninja edge). These files are then added to the store and then inputSrcs. They are
@@ -562,9 +576,14 @@ Result<void> process_static_edge(
         task_spec.inputs.emplace_back(
             fs::path(edge_map[producer->id_].output_path) / (build_relative / path).lexically_normal(),
             (build_relative / path).lexically_normal());
+
+        // A phony edge does not create its named output. Its result consists
+        // of the real files produced by the edges behind the alias.
+        if (edge->is_phony() && std::find(task_spec.outputs.begin(), task_spec.outputs.end(), path) == task_spec.outputs.end())
+            task_spec.outputs.push_back(path);
     }
 
-    for (const auto* output : edge->outputs_) {
+    for (const auto* output : edge->is_phony() ? std::vector<Node*> { } : edge->outputs_) {
         const auto path = TRY(normalize_path(
             output->path(), source_root, build_root, store));
 
@@ -847,6 +866,7 @@ Result<void> process_dyndep_edge(
 
         return json {
             { "id", edge->id_ },
+            { "phony", edge->is_phony() },
             { "command", edge->EvaluateCommand() },
             { "inputs", std::move(inputs) },
             { "outputs", std::move(outputs) },
@@ -908,6 +928,15 @@ Result<void> topo_process(
         if (const Edge* edge = node->in_edge())
             closure.insert(edge);
 
+    for (const Edge* edge : closure) {
+        if (edge->is_phony()) {
+            spdlog::debug(
+                "Phony edge in closure: {} ({})",
+                edge->id_,
+                edge->outputs_.front()->path());
+        }
+    }
+
     // Form the adjaceny list
     for (const auto edge : closure) {
         std::unordered_set<size_t> producers;
@@ -932,6 +961,7 @@ Result<void> topo_process(
 
     for (const Edge* edge : closure)
         if (indegree[edge->id_] == 0)
+            // Every single edge here has no dependency edges.
             queue.push(edge);
 
     /// TODO: Move this out of this function
@@ -979,6 +1009,15 @@ Result<void> topo_process(
         while (!queue.empty()) {
             const auto edge = queue.front();
             queue.pop();
+
+            // Phony dependencies only express graph ordering. Their real
+            // dependencies are collected transitively by the consuming edge.
+            // The requested phony target still needs an output derivation.
+            if (edge->is_phony() && edge != target_node->in_edge()) {
+                ++processed;
+                mark_processed(edge);
+                continue;
+            }
 
             llvm::BumpPtrAllocator allocator;
             llvm::StringSaver saver(allocator);
@@ -1105,6 +1144,8 @@ Result<std::string> nixja_gen(const std::string& target, const fs::path& source_
     }
 
     const Derivation& target_derivation = edge_map[target_edge->id_];
+    if (target_derivation.derivation_store_path.empty())
+        return Err("No derivation generated for target '{}'", target);
 
     /// If we aren't building something that requires a dynamic derivation (and returns a drv)
     /// then we can return early. The only commands that do this are ones that generate a depfile.

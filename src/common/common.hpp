@@ -134,6 +134,8 @@ struct TaskSpec {
 
     /// The command to run
     std::string command;
+
+    bool phony = false;
 };
 
 /// Render the Bash builder command for a TaskSpec.
