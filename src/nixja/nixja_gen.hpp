@@ -55,5 +55,6 @@ Result<Command> parseCommand(
     const std::string& command,
     const fs::path& source_root,
     const fs::path& build_root,
+    const fs::path& build_relative,
     const std::string& source_store_path,
     const nix::ref<nix::Store> store);

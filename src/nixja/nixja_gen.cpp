@@ -118,7 +118,6 @@ void apply_edits(
 }
 
 // CMake may embed source-tree paths in commands executed in the staged tree.
-// TODO: fold this into parseCommand
 void rewrite_project_paths(std::string& command, const fs::path& source_root, const fs::path& build_relative) {
     const std::string prefix = source_root.string() + "/";
     const std::string replacement = fs::path(".").lexically_relative(build_relative).generic_string() + "/";
@@ -177,8 +176,6 @@ std::unordered_set<std::string> parseCompileCommand(const std::string& command) 
     return paths;
 }
 
-// TODO: Integrate this into parse command so I can just use the actual parsed command to check
-// Then go back to old simpler way of parsing the command (not using regex)
 bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char*> args) {
     if (args.empty() || !args.front())
         return false;
@@ -246,6 +243,7 @@ Result<Command> parseCommand(
     const std::string& command,
     const fs::path& source_root,
     const fs::path& build_root,
+    const fs::path& build_relative,
     const std::string& source_store_path,
     const nix::ref<nix::Store> store) {
 
@@ -364,6 +362,7 @@ Result<Command> parseCommand(
 
     // Apply replacements
     apply_edits(result.command, edits);
+    rewrite_project_paths(result.command, source_root, build_relative);
 
     return result;
 }
@@ -565,9 +564,8 @@ Result<void> process_static_edge(
 
     task_spec.build_relative = build_relative;
     const auto parsed = TRY(parseCommand(
-        edge->EvaluateCommand(), source_root, build_root, source_store_path, store));
+        edge->EvaluateCommand(), source_root, build_root, build_relative, source_store_path, store));
     task_spec.command = parsed.command;
-    rewrite_project_paths(task_spec.command, source_root, build_relative);
 
     /// Obtain working NIXJA_TASK_PATH
     const fs::path configured_task_path = NIXJA_TASK_PATH;
@@ -672,8 +670,7 @@ Result<void> process_dynamic_edges(
             edge_outputs.push_back(path.generic_string());
         }
 
-        auto parsed = TRY(parseCommand(edge->EvaluateCommand(), source_root, build_root, source_store_path, store));
-        rewrite_project_paths(parsed.command, source_root, build_relative);
+        auto parsed = TRY(parseCommand(edge->EvaluateCommand(), source_root, build_root, build_relative, source_store_path, store));
         for (const auto& path : parsed.inputSrcs) {
             if (store->isInStore(path)) {
                 const auto [store_path, _] = store->toStorePath(path);
@@ -894,6 +891,8 @@ Result<void> topo_process(
             // A Driver caches compilation state; do not reuse it after the
             // argument storage for the preceding edge has been destroyed.
             clang::driver::Driver compiler("clang++", llvm::sys::getDefaultTargetTriple(), *diagnostics);
+
+            // TODO: Check if the edge has `deps = gcc`
             const bool dynamic = is_compile_command(compiler, args);
 
             {
