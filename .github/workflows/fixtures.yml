@@ -99,3 +99,37 @@ jobs:
               run: |
                   nix run .#nixja -- -C "./tests/data/$FOLDER/build/" "$TARGET"
                   printf '%s\n' "$EXPECTED" | cmp - <("./result/tests/data/$FOLDER/build/$TARGET")
+
+    self-host:
+        needs: build
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  submodules: true
+
+            - uses: cachix/install-nix-action@v31
+              with:
+                  extra_nix_config: |
+                      extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
+
+            - uses: nix-community/cache-nix-action@v6
+              with:
+                  primary-key: nixja-${{ runner.os }}-${{ github.sha }}
+                  save: false
+
+            - name: Generate build.ninja
+              run: |
+                  nix develop --command env CC=cc CXX=c++ \
+                      cmake -S . -B build/debug -G Ninja \
+                      -DCMAKE_BUILD_TYPE=Debug
+
+            - name: Build Nixja using Nixja
+              run: |
+                  nix run .#nixja -- -C "./build/debug/" nixja
+
+            - name: Verify self-hosted executable
+              run: |
+                  test -x ./result/build/debug/src/nixja/nixja
+                  ./result/build/debug/src/nixja/nixja --help
