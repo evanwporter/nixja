@@ -64,6 +64,9 @@ jobs:
                     - folder: fmt-lib
                       target: hello
                       expected: hello world there
+                    - folder: fmt-pch
+                      target: hello
+                      expected: hello pch world there
 
         steps:
             - uses: actions/checkout@v6
