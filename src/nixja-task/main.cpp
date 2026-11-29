@@ -206,6 +206,8 @@ Result<void> nixja_task(
         spdlog::debug("Expected output: {}", output.string());
 
     if (phony)
+        // Phony edges can skip the link, build and fixup phase, and instead just install
+        // directly from the inputs
         return installPhonyOutputs(store_files, outputs, build_relative);
 
     const char* nix_build_top_env = std::getenv("NIX_BUILD_TOP");

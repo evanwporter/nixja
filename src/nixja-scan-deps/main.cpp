@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -187,14 +188,23 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             if (scan_result.output != target)
                 return Err("Dependency result mismatch for " + target);
 
+            /// The list of dependencies as provided by clang-scan-deps + additional
+            /// input files from ninja
+            auto dependencies = scan_result.dependencies;
+
+            // Merge the list of ninja provided inputs into the total list of scanned dependencies
+            for (const auto& input : entry.value("nixja_ninja_inputs", json::array()))
+                dependencies.push_back(input.get<std::string>());
+
             const auto deps = TRY(classify_dependencies(
-                scan_result.dependencies, store, source_root, build_root));
+                dependencies, store, source_root, build_root));
 
             spdlog::debug(
                 "Target {}: {} local dependencies, {} store dependencies",
                 target,
                 deps.local.size(),
                 deps.store.size());
+
             const auto input_files = TRY(add_dependencies_to_store(deps.local, store, source_root, build_root));
 
             TaskSpec task {
@@ -239,6 +249,10 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                     inputSrcs.push_back(fs::path(store->printStorePath(root)).filename().string());
                 }
             }
+
+            // Get rid of duped entries in inputSrcs
+            std::sort(inputSrcs.begin(), inputSrcs.end());
+            inputSrcs.erase(std::unique(inputSrcs.begin(), inputSrcs.end()), inputSrcs.end());
 
             /// The name of the nix derivation output. Like `$out`. Since the derivation has multiple outputs,
             /// each one needs its own name.

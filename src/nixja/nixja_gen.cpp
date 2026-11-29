@@ -120,6 +120,24 @@ void apply_edits(
     }
 }
 
+// Produced inputs may not exist until their producing edge has run.
+Result<fs::path> normalize_node_input(
+    const Node* node,
+    const fs::path& source_root,
+    const fs::path& build_root,
+    const nix::ref<nix::Store>& store) {
+    const auto path = TRY(normalize_path(node->path(), source_root, build_root, store));
+
+    // If the node is an output of a edge
+    if (node->in_edge())
+        TRY(validate_output_path(path, source_root, build_root, store));
+
+    // Otherwise the node is a source file
+    else
+        TRY(validate_input_path(path, source_root, build_root, store));
+    return path;
+}
+
 // CMake may embed source-tree paths in commands executed in the staged tree.
 void rewrite_project_paths(std::string& command, const fs::path& source_root, const fs::path& build_relative) {
     const std::string prefix = source_root.string() + "/";
@@ -535,15 +553,11 @@ Result<void> process_static_edge(
         if (producer && producer->is_phony())
             continue;
 
-        const auto path = TRY(normalize_path(
-            input->path(), source_root, build_root, store));
+        const auto path = TRY(normalize_node_input(input, source_root, build_root, store));
 
         // If this file has no producer then its a source file and
         // needs to be added to the store.
         if (producer == nullptr) {
-            TRY(validate_input_path(
-                path, source_root, build_root, store));
-
             // CMake uses the build directory itself as an order-only marker
             // behind a phony edge. The task creates this directory directly.
             if (path == ".")
@@ -569,9 +583,6 @@ Result<void> process_static_edge(
         // Otherwise a previous build edge / derivation produced it, and so
         // we need to obtain the output path of the derivation.
         // In other words this is a output path of another edge and has not been built yet
-
-        TRY(validate_output_path(
-            path, source_root, build_root, store));
 
         task_spec.inputs.emplace_back(
             fs::path(edge_map[producer->id_].output_path) / (build_relative / path).lexically_normal(),
@@ -713,29 +724,8 @@ Result<void> process_compilation_edge(
             }
         }
 
-        const auto* input = edge->inputs_.front();
-
-        const auto input_file = TRY(normalize_path(
-            input->path(), source_root, build_root, store));
-
-        if (input->in_edge())
-            TRY(validate_output_path(
-                input_file, source_root, build_root, store));
-        else
-            TRY(validate_input_path(
-                input_file, source_root, build_root, store));
-
-        database.push_back({
-            { "directory", (source_root / build_relative).lexically_normal().string() },
-
-            /// Inputs found by parsing the command
-            { "nixja_inputs", parsed.inputSrcs },
-            { "file", input_file.generic_string() },
-            { "output", edge->outputs_.front()->path() },
-            { "command", parsed.command },
-            { "nixja_output", output_name },
-            { "nixja_outputs", edge_outputs },
-        });
+        /// List of every input node for this edge
+        json ninja_inputs = json::array();
 
         // Generated headers can be hidden behind CMake's phony order-only
         // dependencies, so stage the full input closure for the scanner.
@@ -748,20 +738,21 @@ Result<void> process_compilation_edge(
             if (producer && producer->is_phony())
                 continue;
 
-            const auto path = TRY(normalize_path(
-                input->path(), source_root, build_root, store));
+            const auto path = TRY(normalize_node_input(input, source_root, build_root, store));
+
+            // If the input is `.` then we skip it. CMake does this for some reason.
+            if (path == ".")
+                continue;
+
+            ninja_inputs.push_back(path);
 
             if (!producer) {
-                TRY(validate_input_path(path, source_root, build_root, store));
                 if (path.is_absolute()) {
                     const auto [root, subpath] = store->toStorePath(path.string());
                     store_inputs.push_back(fs::path(store->printStorePath(root)).filename().string());
                 }
                 continue;
             }
-
-            TRY(validate_output_path(
-                path, source_root, build_root, store));
 
             const auto destination = (build_relative / path).lexically_normal();
 
@@ -776,6 +767,20 @@ Result<void> process_compilation_edge(
                 reference.string(),
                 destination.string());
         }
+
+        database.push_back({
+            { "directory", (source_root / build_relative).lexically_normal().string() },
+
+            /// Inputs found by parsing the command
+            { "nixja_inputs", parsed.inputSrcs },
+
+            { "nixja_ninja_inputs", ninja_inputs },
+            { "file", ninja_inputs[0] },
+            { "output", edge->outputs_.front()->path() },
+            { "command", parsed.command },
+            { "nixja_output", output_name },
+            { "nixja_outputs", edge_outputs },
+        });
     }
 
     // Add the database to the nix store
@@ -822,16 +827,12 @@ Result<void> process_dyndep_edge(
         for (const Node* input : edge->inputs_) {
             const Edge* producer = input->in_edge();
 
-            const auto path = TRY(normalize_path(
-                input->path(), source_root, build_root, store));
+            const auto path = TRY(normalize_node_input(input, source_root, build_root, store));
 
             const auto destination = (build_relative / path).lexically_normal();
 
             // input is a node
             if (producer) {
-                TRY(validate_output_path(
-                    path, source_root, build_root, store));
-
                 const auto& derivation = edge_map[producer->id_];
 
                 if (derivation.output_path.empty())
@@ -847,9 +848,6 @@ Result<void> process_dyndep_edge(
 
             // input is a source file
             else {
-                TRY(validate_input_path(
-                    path, source_root, build_root, store));
-
                 // because input is a source file we need to add it to the store
                 const auto imported = TRY(add_input_to_store(
                     path, store, source_root, build_root));
