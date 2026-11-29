@@ -1,0 +1,5 @@
+exit: 1
+stdout:
+stderr:
+[nixja-task] NIX_BUILD_TOP is not set. Are you in a derivation?
+

@@ -288,6 +288,7 @@
 											# Python
 											uv
 											python313
+											python3Packages.pytest
 										]
 										++ (with llvmPkgs; [
 												llvm

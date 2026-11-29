@@ -1,0 +1,7 @@
+exit: 1
+stdout:
+stderr:
+[nixja] [info] [nixja-gen] Generating derivation for target 'out'
+[nixja] [error] <SOURCE>/nixja/nixja.cpp:<LINE>: <WORK>/build.ninja:10001: expected '=', got identifier
+invalid syntax
+        ^ near here

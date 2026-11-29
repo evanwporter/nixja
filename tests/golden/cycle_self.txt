@@ -1,0 +1,8 @@
+exit: 1
+stdout:
+stderr:
+[nixja] [info] [nixja-gen] Generating derivation for target 'out'
+ninja: warning: phony target 'out' names itself as an input; ignoring [-w phonycycle=warn]
+[nixja] [debug] Loaded Ninja manifest with 1 edges
+[nixja] [debug] Processing static edge 0: out
+[nixja] [error] <SOURCE>/nixja/nixja.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: No such file or directory

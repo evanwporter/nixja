@@ -1,0 +1,4 @@
+exit: 1
+stdout:
+stderr:
+<SOURCE>/nixja-task/main.cpp:<LINE>: Invalid input format: invalid

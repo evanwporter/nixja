@@ -1,0 +1,15 @@
+exit: 1
+stdout:
+stderr:
+Unknown argument: --bogus
+Usage: nixja [--help] [--version] [-C DIR] TARGET
+
+A Ninja compatible build system for Nix.
+
+Positional arguments:
+  TARGET         Build the specified target 
+
+Optional arguments:
+  -h, --help     shows help message and exits 
+  -v, --version  prints version information and exits 
+  -C             Change to directory before doing anything else [nargs=0..1] [default: "./."]

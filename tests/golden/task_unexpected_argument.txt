@@ -1,0 +1,4 @@
+exit: 1
+stdout:
+stderr:
+Expected -i or -o before: input
