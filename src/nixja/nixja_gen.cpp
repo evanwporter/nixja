@@ -621,7 +621,10 @@ Result<void> process_static_edge(
 
 /// A dynamic edge is one where not all dependencies are known at build time. They
 /// must be discovered.
-Result<void> process_dynamic_edges(
+/// A compilation edge is a subset of the dynamic edges. I'm using it to refer to the
+/// edges that use have a compile command.
+/// TODO: get rid of build_root or build_relative
+Result<void> process_compilation_edge(
     const std::vector<const Edge*>& edges,
     const fs::path& source_root,
     const std::string& source_store_path,
@@ -931,7 +934,7 @@ Result<void> topo_process(
             break;
 
         // Process every currently available dynamic edge as a batch.
-        TRY(process_dynamic_edges(
+        TRY(process_compilation_edge(
             dynamic_edges,
             source_root,
             source_store_path,
