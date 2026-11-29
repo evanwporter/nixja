@@ -1,0 +1,57 @@
+cc = cc
+cflags = -std=c17 -Wall -Wextra
+
+rule compile
+    command = $cc $cflags -c $in -o $out
+    description = CC $out
+
+rule link
+    command = $cc $in -o $out
+    description = LINK $out
+
+# Empty phonies
+build empty: phony
+build nothing: phony empty
+
+# Source dependencies
+build headers: phony math.h greeting.h
+build source_ready: phony headers nothing
+build prepare: phony source_ready
+
+# Compilation
+build main.o: compile main.c | math.h greeting.h || prepare
+build math.o: compile math.c | math.h || headers
+build greeting.o: compile greeting.c | greeting.h || prepare
+build test.o: compile test.c | math.h || headers
+
+# Nested phonies
+build math_ready: phony math.o
+build greeting_ready: phony greeting.o
+build utilities: phony math_ready greeting_ready
+build objects: phony utilities main.o
+
+# Diamond dependencies
+build left: phony utilities math_ready
+build right: phony utilities greeting_ready
+build diamond: phony left right
+
+# Additional nested phonies
+build level1: phony diamond
+build level2: phony level1 objects
+build level3: phony level2 nothing
+
+# Executables
+build hello: link main.o math.o greeting.o || level3
+build tests: link test.o math.o || diamond
+
+# Single-target aliases
+build app: phony hello
+build application: phony app
+build run: phony application
+
+# Multiple-target aliases
+build binaries: phony hello tests
+build everything: phony binaries objects
+build all: phony everything run nothing
+
+default all
