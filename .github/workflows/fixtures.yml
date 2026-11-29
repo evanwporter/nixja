@@ -36,6 +36,9 @@ jobs:
                     - folder: run-script
                       target: main
                       expected: Hello run-script example!
+                    - folder: fmt-lib
+                      target: hello
+                      expected: hello world there
 
         steps:
             - uses: actions/checkout@v6
