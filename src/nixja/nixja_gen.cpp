@@ -374,9 +374,7 @@ Result<Command> parseCommand(
  * @param edge The Ninja build edge to process.
  * @param spec The initial specification for the Nix derivation.
  * @param generates_drv Whether the derivation generates another derivation.
- * @param source_root The directory where `nixja` was invoked.
  * @param source_store_path The source root's path in the Nix store.
- * @param build_relative The build directory relative to the source root.
  * @param store The Nix store used to create the derivation.
  * @param[out] edge_map Maps Ninja edge IDs to their generated derivations.
  * @return Success or an error if derivation creation fails.
@@ -385,9 +383,7 @@ Result<void> create_derivation(
     const Edge* edge,
     const DerivationSpec& spec,
     const bool generates_drv,
-    const fs::path& source_root,
     const std::string& source_store_path,
-    const fs::path& build_relative,
     const nix::ref<nix::Store> store,
     std::vector<Derivation>& edge_map,
     const std::vector<const Edge*>& batch = { }) {
@@ -414,18 +410,6 @@ Result<void> create_derivation(
     inputSrcs.push_back(fs::path(CC_PACKAGE_PATH).filename().string());
 
     const std::vector<const Edge*> edges = batch.empty() ? std::vector<const Edge*> { edge } : batch;
-    for (const Edge* current : edges) {
-        /// FIXME: I'm calling parseCommand twice unnecessarily
-        /// Once here and once in process_static/dynamic_edge
-        const auto command = TRY(parseCommand(current->EvaluateCommand(), source_root, source_root / build_relative, source_store_path, store));
-        for (const auto& path : command.inputSrcs) {
-            if (store->isInStore(path)) {
-                const auto [storePath, subPath] = store->toStorePath(path);
-                inputSrcs.push_back(fs::path(store->printStorePath(storePath)).filename().string());
-            }
-        }
-    }
-
     // Collect input derivations.
     json inputDrvs = json::object();
 
@@ -580,9 +564,9 @@ Result<void> process_static_edge(
     }
 
     task_spec.build_relative = build_relative;
-    task_spec.command = TRY(parseCommand(
-                                edge->EvaluateCommand(), source_root, build_root, source_store_path, store))
-                            .command;
+    const auto parsed = TRY(parseCommand(
+        edge->EvaluateCommand(), source_root, build_root, source_store_path, store));
+    task_spec.command = parsed.command;
     rewrite_project_paths(task_spec.command, source_root, build_relative);
 
     /// Obtain working NIXJA_TASK_PATH
@@ -606,6 +590,12 @@ Result<void> process_static_edge(
     });
     for (const auto& input : store_inputs)
         inputSrcs.push_back(input);
+    for (const auto& path : parsed.inputSrcs) {
+        if (store->isInStore(path)) {
+            const auto [store_path, _] = store->toStorePath(path);
+            inputSrcs.push_back(fs::path(store->printStorePath(store_path)).filename().string());
+        }
+    }
     for (const auto& input : task_spec.inputs) {
         if (!store->isInStore(input.source_store_path.string()))
             continue;
@@ -626,7 +616,7 @@ Result<void> process_static_edge(
         .inputSrcs = std::move(inputSrcs),
     };
 
-    TRY(create_derivation(edge, spec, false, source_root, source_store_path, build_relative, store, edge_map));
+    TRY(create_derivation(edge, spec, false, source_store_path, store, edge_map));
 
     return { };
 }
@@ -684,6 +674,12 @@ Result<void> process_dynamic_edges(
 
         auto parsed = TRY(parseCommand(edge->EvaluateCommand(), source_root, build_root, source_store_path, store));
         rewrite_project_paths(parsed.command, source_root, build_relative);
+        for (const auto& path : parsed.inputSrcs) {
+            if (store->isInStore(path)) {
+                const auto [store_path, _] = store->toStorePath(path);
+                store_inputs.push_back(fs::path(store->printStorePath(store_path)).filename().string());
+            }
+        }
 
         const auto* input = edge->inputs_.front();
 
@@ -772,7 +768,7 @@ Result<void> process_dynamic_edges(
     };
     auto complete_spec = spec;
     complete_spec.inputSrcs.push_back(fs::path(db_path).filename().string());
-    TRY(create_derivation(edges.front(), complete_spec, true, source_root, source_store_path, build_relative, store, edge_map, edges));
+    TRY(create_derivation(edges.front(), complete_spec, true, source_store_path, store, edge_map, edges));
     return { };
 }
 
