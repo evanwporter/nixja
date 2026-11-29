@@ -35,6 +35,7 @@ target_link_libraries(libnixja PUBLIC
     LLVMSupport
     PkgConfig::TREE_SITTER
     PkgConfig::TREE_SITTER_BASH
+    expected_fs::expected_fs
 )
 
 target_include_directories(libnixja PUBLIC

@@ -11,6 +11,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <expected_fs/expected_fs.hpp>
+
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -19,7 +21,7 @@
 #include "nixja_gen.hpp"
 
 using json = nlohmann::json;
-namespace fs = std::filesystem;
+namespace fs = expected_fs;
 
 // TODO: This can be made simpler
 void run_command(const std::vector<std::string>& args) {
@@ -56,16 +58,17 @@ void run_command(const std::vector<std::string>& args) {
 Result<void> nixja(const std::string& target, const fs::path& requested_dir) {
     /// The directory where nixja is called from, and the directory that we
     /// add to the store as `source`
-    const fs::path source_root = fs::current_path();
-
-    std::error_code ec;
+    const fs::path source_root = TRY_EC(fs::current_path());
 
     /// The directory that becomes we run ninja commands from and is the absolute path of the build graph.
     /// Also the directory where the `build.ninja` file is located.
-    const fs::path build_dir = fs::canonical(source_root / requested_dir, ec);
-
-    if (ec)
-        return Err("Invalid build directory specified with -C {}: {}", requested_dir.string(), ec.message());
+    const auto canonical_build_dir = fs::canonical(source_root / requested_dir);
+    if (!canonical_build_dir)
+        return Err(
+            "Invalid build directory specified with -C {}: {}",
+            requested_dir.string(),
+            canonical_build_dir.error().message());
+    const fs::path build_dir = *canonical_build_dir;
 
     /// The build directory relative to the source_root
     const fs::path build_relative = build_dir.lexically_relative(source_root);

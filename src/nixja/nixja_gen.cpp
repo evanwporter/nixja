@@ -49,7 +49,7 @@
 #include "manifest_parser.h"
 #include "state.h"
 
-namespace fs = std::filesystem;
+namespace fs = expected_fs;
 
 using json = nlohmann::json;
 
@@ -572,7 +572,7 @@ Result<void> process_static_edge(
     const fs::path task_path = configured_task_path.is_absolute()
         ? configured_task_path
         : source_root / configured_task_path;
-    const fs::path canonical_task_path = fs::canonical(task_path);
+    const fs::path canonical_task_path = TRY_EC(fs::canonical(task_path));
     const fs::path task_command = store->isInStore(canonical_task_path.string())
         ? canonical_task_path
         : fs::path(store->printStorePath(store->addToStore(
@@ -772,6 +772,87 @@ Result<void> process_compilation_edge(
     return { };
 }
 
+/// Process an edge with the dyndep attribute
+Result<void> process_dyndep_edge(
+    const Edge* dyndep_edge,
+    const std::vector<const Edge*>& edges,
+    const fs::path& source_root,
+    const std::string& source_store_path,
+    const fs::path& build_root,
+    const fs::path& build_relative,
+    const nix::ref<nix::Store> store,
+    std::vector<Derivation>& edge_map) {
+
+    const auto serialize_edge = [&](const Edge* edge) -> Result<json> {
+        json inputs = json::array();
+        json outputs = json::array();
+
+        for (const Node* input : edge->inputs_) {
+            const Edge* producer = input->in_edge();
+
+            const auto path = TRY(normalize_path(
+                input->path(), source_root, build_root, store));
+
+            const auto destination = (build_relative / path).lexically_normal();
+
+            // input is a node
+            if (producer) {
+                TRY(validate_output_path(
+                    path, source_root, build_root, store));
+
+                const auto& derivation = edge_map[producer->id_];
+
+                if (derivation.output_path.empty())
+                    return Err("Producer edge {} has not been processed", producer->id_);
+
+                const auto reference = fs::path(derivation.output_path) / destination;
+
+                inputs.push_back({
+                    { "source", reference.generic_string() },
+                    { "destination", destination.generic_string() },
+                });
+            }
+
+            // input is a source file
+            else {
+                TRY(validate_input_path(
+                    path, source_root, build_root, store));
+
+                // because input is a source file we need to add it to the store
+                const auto imported = TRY(add_input_to_store(
+                    path, store, source_root, build_root));
+
+                inputs.push_back({
+                    { "source", imported.source_store_path.generic_string() },
+                    { "destination", destination.generic_string() },
+                });
+            }
+        }
+
+        for (const Node* output : edge->outputs_)
+            outputs.push_back(output->path());
+
+        return json {
+            { "id", edge->id_ },
+            { "command", edge->EvaluateCommand() },
+            { "inputs", std::move(inputs) },
+            { "outputs", std::move(outputs) },
+        };
+    };
+
+    json database = {
+        { "dyndep_edge", TRY(serialize_edge(dyndep_edge)) },
+        { "edges", json::array() },
+    };
+
+    for (const Edge* edge : edges)
+        database["edges"].push_back(TRY(serialize_edge(edge)));
+
+    const std::string data = database.dump();
+
+    return { };
+}
+
 /// Kahns Algorithm
 /// See LC Course Scheduling
 /// TODO: only process target closure
@@ -964,7 +1045,7 @@ Result<std::string> nixja_gen(const std::string& target, const fs::path& source_
 
     // Change CWD to `build_dir` because if the `ninja_file` has any relative includes
     // then it will look relative to the `build_dir`
-    fs::current_path(build_root);
+    TRY_EC(fs::current_path(build_root));
 
     State state;
     RealDiskInterface disk;
@@ -977,7 +1058,7 @@ Result<std::string> nixja_gen(const std::string& target, const fs::path& source_
 
     spdlog::debug("Loaded Ninja manifest with {} edges", state.edges_.size());
 
-    fs::current_path(source_root);
+    TRY_EC(fs::current_path(source_root));
 
     nix::experimentalFeatureSettings.experimentalFeatures.set(
         "ca-derivations dynamic-derivations");

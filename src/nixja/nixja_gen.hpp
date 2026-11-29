@@ -1,15 +1,16 @@
 #include <cstdint>
-#include <filesystem>
 #include <string>
+#include <unordered_set>
 
 #include <clang/Driver/Driver.h>
 #include <llvm/ADT/SmallVector.h>
 #include <tree_sitter/api.h>
-#include <unordered_set>
+
+#include <expected_fs/expected_fs.hpp>
 
 #include "common.hpp"
 
-namespace fs = std::filesystem;
+namespace fs = expected_fs;
 
 struct Command {
     /// The command to run
