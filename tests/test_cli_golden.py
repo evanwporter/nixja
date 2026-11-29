@@ -243,3 +243,87 @@ def test_dependency_cycles(run_case, name, manifest):
         ["out"],
         {"build.ninja": manifest},
     )
+
+
+@pytest.mark.parametrize(
+    "name,manifest,files",
+    [
+        pytest.param(
+            "missing_source",
+            "rule compile\n"
+            "  command = clang++ -c $in -o $out\n"
+            "build out.o: compile missing.cpp\n",
+            {},
+            id="missing_source",
+        ),
+        pytest.param(
+            "missing_static_input",
+            "rule copy\n  command = cp $in $out\nbuild out: copy missing.txt\n",
+            {},
+            id="missing_static_input",
+        ),
+        pytest.param(
+            "missing_explicit_dependency",
+            "rule compile\n"
+            "  command = clang++ -c main.cpp -o $out\n"
+            "build out.o: compile main.cpp missing.hpp\n",
+            {"main.cpp": "int main() { return 0; }\n"},
+            id="missing_explicit_dependency",
+        ),
+        pytest.param(
+            "missing_implicit_dependency",
+            "rule compile\n"
+            "  command = clang++ -c $in -o $out\n"
+            "build out.o: compile main.cpp | missing.hpp\n",
+            {"main.cpp": "int main() { return 0; }\n"},
+            id="missing_implicit_dependency",
+        ),
+        pytest.param(
+            "missing_order_only_dependency",
+            "rule compile\n"
+            "  command = clang++ -c $in -o $out\n"
+            "build out.o: compile main.cpp || missing.hpp\n",
+            {"main.cpp": "int main() { return 0; }\n"},
+            id="missing_order_only_dependency",
+        ),
+        pytest.param(
+            "missing_transitive_dependency",
+            "rule copy\n"
+            "  command = cp $in $out\n"
+            "build intermediate: copy missing.txt\n"
+            "build out: copy intermediate\n",
+            {},
+            id="missing_transitive_dependency",
+        ),
+        pytest.param(
+            "missing_phony_dependency",
+            "rule copy\n"
+            "  command = cp $in $out\n"
+            "build deps: phony missing.txt\n"
+            "build out: copy input.txt || deps\n",
+            {"input.txt": "hello\n"},
+            id="missing_phony_dependency",
+        ),
+        pytest.param(
+            "missing_nested_source",
+            "rule compile\n"
+            "  command = clang++ -c $in -o $out\n"
+            "build out.o: compile src/main.cpp\n",
+            {},
+            id="missing_nested_source",
+        ),
+        pytest.param(
+            "missing_link_dependency",
+            "rule link\n  command = clang++ $in -o $out\nbuild out: link missing.o\n",
+            {},
+            id="missing_link_dependency",
+        ),
+    ],
+)
+def test_missing_dependencies(run_case, name, manifest, files):
+    run_case(
+        name,
+        "nixja",
+        ["out.o" if "build out.o:" in manifest else "out"],
+        {"build.ninja": manifest, **files},
+    )
