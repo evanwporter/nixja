@@ -21,13 +21,12 @@ target_compile_definitions(nixja-scan-deps PRIVATE
     CC_PACKAGE_PATH="${CC_PACKAGE_PATH}"
 )
 
-target_precompile_headers(nixja-scan-deps PRIVATE
-    <nlohmann/json.hpp>
-    <nix/main/shared.hh>
-    <nix/store/derivations.hh>
-    <nix/store/globals.hh>
-    <nix/store/store-api.hh>
-    <nix/store/store-dir-config.hh>
-    <nix/store/store-open.hh>
-    <nix/util/source-accessor.hh>
-)
+# target_precompile_headers(nixja-scan-deps PRIVATE
+#     <nlohmann/json.hpp>
+#     <nix/store/derivations.hh>
+#     <nix/store/globals.hh>
+#     <nix/store/store-api.hh>
+#     <nix/store/store-dir-config.hh>
+#     <nix/store/store-open.hh>
+#     <nix/util/source-accessor.hh>
+# )

@@ -9,7 +9,9 @@
 #include <unistd.h>
 
 #include <nix/store/content-address.hh>
+#include <nix/store/globals.hh>
 #include <nix/store/store-api.hh>
+#include <nix/store/store-open.hh>
 #include <nix/util/source-accessor.hh>
 
 #include <fmt/format.h>

@@ -19,7 +19,10 @@
 #include <tree_sitter/api.h>
 #include <tree_sitter/tree-sitter-bash.h>
 
+#include <nix/store/downstream-placeholder.hh>
+#include <nix/store/globals.hh>
 #include <nix/store/store-api.hh>
+#include <nix/store/store-open.hh>
 #include <nix/util/serialise.hh>
 #include <nix/util/source-accessor.hh>
 

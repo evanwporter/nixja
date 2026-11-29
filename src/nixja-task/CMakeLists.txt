@@ -10,6 +10,6 @@ target_link_libraries(nixja-task PRIVATE
     libpatchelf
 )
 
-target_precompile_headers(nixja-task PRIVATE
-    <nlohmann/json.hpp>
-)
+# target_precompile_headers(nixja-task PRIVATE
+#     <nlohmann/json.hpp>
+# )
