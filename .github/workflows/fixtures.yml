@@ -27,7 +27,9 @@ jobs:
                   restore-prefixes-first-match: nixja-${{ runner.os }}-
 
             - name: Build Nixja
-              run: nix build .#nixja
+              run: |
+                  nix build .#nixja
+                  nix develop
 
     fixtures:
         needs: build
@@ -100,7 +102,8 @@ jobs:
                   nix run .#nixja -- -C "./tests/data/$FOLDER/build/" "$TARGET"
                   printf '%s\n' "$EXPECTED" | cmp - <("./result/tests/data/$FOLDER/build/$TARGET")
 
-    self-host:
+    # Can nixja build itself
+    self-build:
         needs: build
         runs-on: ubuntu-latest
 
