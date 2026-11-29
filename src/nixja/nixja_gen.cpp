@@ -153,24 +153,34 @@ std::unordered_set<std::string> parseCompileCommand(const std::string& command) 
 
     std::unordered_set<std::string> paths;
 
+    constexpr std::string_view options[] = {
+        "-isystem",
+        "-idirafter",
+        "-iquote",
+        "-I",
+        "-L",
+    };
+
     // i=1 here to skip the first arg (the command)
     for (size_t i = 1; i < args.size(); ++i) {
-        llvm::StringRef arg(args[i]);
-        // Handle `-I <path>`
-        if (arg == "-I" && i + 1 < args.size())
-            paths.emplace(args[++i]);
+        const std::string_view arg(args[i]);
 
-        // Handle `-I<path>`
-        else if (arg.starts_with("-I") && arg.size() > 2)
-            paths.emplace(arg.drop_front(2).str());
+        for (const auto option : options) {
+            // Handle -X <path>
+            if (arg == option) {
+                if (i + 1 < args.size())
+                    paths.emplace(args[++i]);
 
-        // Handle `-L <path>`
-        else if (arg == "-L" && i + 1 < args.size())
-            paths.emplace(args[++i]);
+                break;
+            }
 
-        // Handle `-L<path>`
-        else if (arg.starts_with("-L") && arg.size() > 2)
-            paths.emplace(arg.drop_front(2).str());
+            // Handle -X<path>
+            if (arg.starts_with(option) && arg.size() > option.size()) {
+
+                paths.emplace(arg.substr(option.size()));
+                break;
+            }
+        }
     }
 
     return paths;
