@@ -1,45 +1,70 @@
+<div align="center">
+
 # Nixja
 
 Drop in (not really) replacement for ninja.
 
-The primary goal is to combine ninja + nix. Another goal is to keep it simple (see [this article](https://grugbrain.dev/))
+But the hope is to maintain first class support for Ninja files generated with Meson and CMake.
 
-If it wasn't obvious this is my WIP take on nix-ninja.
+<!-- ## Use Cases -->
+<!---->
+<!-- Bringing incremental builds with Nix to the cloud. -->
+<!---->
+<!-- This is good for CI builds where the /nix/store/ is kept between runs. -->
+<!---->
+<!-- The major downside, and why its not good for local builds is that every run we need scan every source file for dependencies. This necessary for purity. Luckily scanning is pretty fast (even for large repos). -->
+<!---->
+<!-- The hope is to maintain first class support for meson and cmake. -->
 
-This is good for CI builds where the /nix/store/ is kept between runs.
+## Getting Started
 
-The major downside, and why its not good for local builds is that every run we need scan every source file for dependencies. This necessary for purity. Luckily scanning is pretty fast (even for large repos).
+Getting started is as simple as doing:
 
-The hope is to maintain first class support for meson and cmake.
+```shell
+$ nix run github:evanwporter/nixja -- -h
+```
 
-## Rationale
+For example to build this repo we can do
 
-I've never used nix-ninja, but I assume its excellent. I did use the design docs from nix-ninja when designing this.
+```shell
+cmake -S . -B build -GNinja
+$ nix run github:evanwporter/nixja -- -C build nixja
+```
 
-Unlike nix-ninja, this is built in C++. There are two reasons for this choice:
+## Importance
 
-(1) Idk a lick of rust. I would've (a) had to learn it (not fun) and even then development would be super slow or (b) would've had to use AI to generate it from start to finish (also not fun). There's enough AI slop rust projects out there and I didn't want nixja to be one of those.
+Why is this project important?
 
-(2) Eventually I want to interface directly with llvm (instead of going through `clang-scan-deps`) to parse files and discover dependencies. This looks like static linking against llvm (somehow) and modifying clang-scan-deps directly to fit my projects. Then I'll probably due a hefty strip of all the unused symbols. Idk how this would be done in rust easily.
+Well incremental compilation is something that nix lacks. In particular incremental compilation in the cloud. The hope is that this project brings it up to date with projects like Bazel and Buck2.
 
-(3) I <3 C++.
+## Nixja vs Nix-Ninja
 
-## Usage
+Nix-Ninja was a major inspiration for this project, so I though it'd be good to summarize the differences between the two:
 
-(1) Build it
+(1) C++ vs Rust
+    - This allows nixja to interface with libraries written in C++ such as
+        - Clang/LLVM (for clang-scan-deps)
+        - Ninja
+        - Nix
+        - Patchelf
+    - Also not saying Nix-Ninja is one, but open source repos built in rust get a bad rep in my mind since they are usually slop coded.
 
-(1.5) Stage all files
+(2) Accurate dependency scanning
+    - Nixja uses clang-scan-deps to parse the headers from every file.
+    - Nix-Ninja uses some kind of regex based solution, which fails to understand the nuances of macros
 
-(2) Navigate to `example/`
+(3) (TODO) Ninja dyndeps
+    - Nix-Ninja is built on N2 which doesn't support dyndeps
+    - Nixja is built on Ninja which does support dyndeps
+        - This means Nixja will eventually be able too support modules
 
-(3) Run `./nixja hello`
 
-(4) Profit
 
-# Release 
 
-TODO: Add tests
-
-## TO THINK ABOUT
-
-Idk what will happen if ninja writes the output files outside of the ./ directory
+<!-- # Release  -->
+<!---->
+<!-- TODO: Add tests -->
+<!---->
+<!-- ## TO THINK ABOUT -->
+<!---->
+<!-- Idk what will happen if ninja writes the output files outside of the ./ directory -->
