@@ -1087,11 +1087,9 @@ Result<void> topo_process(
     return { };
 }
 
-Result<std::string> nixja_gen(const std::string& target, const fs::path& source_root, const fs::path& build_root) {
+Result<std::string> nixja_gen(const std::string& target, const fs::path& source_root, const fs::path& build_root, const fs::path& ninja_file) {
 
     spdlog::debug("[nixja-gen] Generating derivation for target '{}'", target);
-    // Load Ninja build graph.
-    const fs::path ninja_file = build_root / "build.ninja";
 
     // Change CWD to `build_dir` because if the `ninja_file` has any relative includes
     // then it will look relative to the `build_dir`

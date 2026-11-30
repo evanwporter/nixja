@@ -17,9 +17,13 @@ int main(int argc, char* argv[]) {
         .help("Build the specified target")
         .metavar("TARGET");
     program.add_argument("-C")
-        .help("Change to directory before doing anything else")
+        .help("Change to DIR before doing anything else")
         .default_value("./.")
         .metavar("DIR");
+    program.add_argument("-f")
+        .help("specify input build file [default=build.ninja]")
+        .default_value("build.ninja")
+        .metavar("FILE");
 
     try {
         program.parse_args(argc, argv);
@@ -29,7 +33,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    const auto result = nixja(program.get<std::string>("target"), program.get<std::string>("-C"));
+    const auto result = nixja(program.get<std::string>("target"), program.get<std::string>("-C"), program.get<std::string>("-f"));
 
     if (!result.has_value()) {
         spdlog::error(result.error());

@@ -57,7 +57,7 @@ Result<void> run_command(const std::vector<std::string>& args) {
 // TODO: allow specifying a store that's not /nix/store
 // TODO: Test if I can run this in a standard nix derivation as if it was ninja or something
 // TODO: Add the -C arg like ninja -C build
-Result<void> nixja(const std::string& target, const fs::path& requested_dir) {
+Result<void> nixja(const std::string& target, const fs::path& requested_dir, const fs::path& ninja_file) {
     /// The directory where nixja is called from, and the directory that we
     /// add to the store as `source`
     const fs::path source_root = TRY_EC(fs::current_path());
@@ -79,7 +79,11 @@ Result<void> nixja(const std::string& target, const fs::path& requested_dir) {
     if (build_relative.empty() || build_relative.is_absolute() || (*build_relative.begin() == ".."))
         return Err("Build directory must be inside the source root");
 
-    const auto drv_path = TRY(nixja_gen(target, source_root, build_dir));
+    const auto drv_path = TRY(nixja_gen(
+        target,
+        source_root,
+        build_dir,
+        build_dir / ninja_file));
 
     // Building this one derivation causes Nix to resolve the generator's
     // dynamic output and build the derivation it emits.

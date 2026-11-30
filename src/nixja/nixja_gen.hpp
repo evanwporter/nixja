@@ -38,10 +38,11 @@ bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char
  *
  * @param target The Ninja build target to generate a derivation for.
  * @param source_root The directory where `nixja` is called from.
- * @param build_dir The directory containing the build.ninja file.
+ * @param build_dir The directory to run commands from.
+ * @param ninja_file The build.ninja file relative to the build_dir.
  * @return The Nix store path of the generated derivation
  */
-Result<std::string> nixja_gen(const std::string& target, const fs::path& source_root, const fs::path& build_dir);
+Result<std::string> nixja_gen(const std::string& target, const fs::path& source_root, const fs::path& build_dir, const fs::path& ninja_file);
 
 void collect_commands(const TSNode node, const std::string_view source, std::vector<CommandInvocation>& commands);
 
