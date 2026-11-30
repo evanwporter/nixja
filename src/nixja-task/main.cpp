@@ -8,7 +8,7 @@
 #include <unistd.h>
 
 #include <argparse/argparse.hpp>
-#include <expected_fs/expected_fs.hpp>
+#include <expected_fs.hpp>
 #include <spdlog/spdlog.h>
 
 #include "common.hpp"

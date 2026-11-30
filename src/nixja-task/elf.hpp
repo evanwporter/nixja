@@ -1,6 +1,6 @@
 #include <elf.h>
 
-#include <expected_fs/expected_fs.hpp>
+#include <expected_fs.hpp>
 
 namespace fs = expected_fs;
 

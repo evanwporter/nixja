@@ -2,7 +2,6 @@
 	description = "Nixja C++ development environment";
 
 	inputs = {
-		self.submodules = true;
 		nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 	};
 
@@ -43,6 +42,16 @@
 			};
 	in {
 		overlays.default = final: prev: {
+			libninja =
+				import ./nix/libninja.nix {
+					pkgs = final;
+					ninja = prev.ninja;
+				};
+			libpatchelf =
+				import ./nix/libpatchelf.nix {
+					pkgs = final;
+					patchelf = prev.patchelf;
+				};
 			corePackages = with final; [
 				bash
 				coreutils
@@ -85,6 +94,8 @@
 					nixja = pkgs.nixja;
 					nixja-scan-deps = pkgs.nixja-scan-deps;
 					nixja-task = pkgs.nixja-task;
+					libninja = pkgs.libninja;
+					libpatchelf = pkgs.libpatchelf;
 				});
 
 		apps =
@@ -130,6 +141,8 @@
 											pkg-config
 											fmt
 											argparse
+											libninja
+											libpatchelf
 											spdlog
 											gtest
 											tree-sitter

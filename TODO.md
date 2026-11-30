@@ -69,7 +69,7 @@
 
 33. Define a convention for how I define functions and var (ie: snake case or camel case)
 
-34. Look at whether I can use the [ninja test script](./external/ninja/misc/output_test.py) to test my own stuff in integration
+34. Look at whether I can use Ninja's output_test.py to test my own stuff in integration
 
 35. Think more seriously about how to handle the nuances of a shell command in NINJA
     - `libdash`

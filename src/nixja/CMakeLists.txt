@@ -18,17 +18,11 @@ add_library(libnixja STATIC
 
 set_target_properties(libnixja PROPERTIES OUTPUT_NAME nixja)
 
-target_sources(libnixja PRIVATE
-    $<TARGET_OBJECTS:libninja>
-    $<TARGET_OBJECTS:libninja-re2c>
-)
-
 target_compile_options(libnixja PRIVATE -Uunix)
 
 target_link_libraries(libnixja PUBLIC
     nixja-common
     libninja
-    libninja-re2c
     clangDriver
     clangBasic
     clangTooling
@@ -40,7 +34,6 @@ target_link_libraries(libnixja PUBLIC
 
 target_include_directories(libnixja PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_SOURCE_DIR}/external/ninja/src
     ${LLVM_INCLUDE_DIRS}
     ${CLANG_INCLUDE_DIRS}
 )

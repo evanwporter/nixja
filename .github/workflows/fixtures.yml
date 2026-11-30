@@ -13,8 +13,6 @@ jobs:
 
         steps:
             - uses: actions/checkout@v6
-              with:
-                  submodules: true
 
             - uses: cachix/install-nix-action@v31
               with:
@@ -70,8 +68,6 @@ jobs:
 
         steps:
             - uses: actions/checkout@v6
-              with:
-                  submodules: true
 
             - uses: cachix/install-nix-action@v31
               with:
@@ -112,8 +108,6 @@ jobs:
 
         steps:
             - uses: actions/checkout@v6
-              with:
-                  submodules: true
 
             - uses: cachix/install-nix-action@v31
               with:

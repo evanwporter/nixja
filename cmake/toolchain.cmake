@@ -1,6 +1,23 @@
 # Discover the tools and package outputs used by generated derivations.
 # FYI: This is the only human written line in this file
 
+find_path(NINJA_INCLUDE_DIR NAMES ninja/state.h REQUIRED)
+find_library(NINJA_LIBRARY NAMES ninja REQUIRED)
+find_path(PATCHELF_INCLUDE_DIR NAMES libpatchelf.h REQUIRED)
+find_library(PATCHELF_LIBRARY NAMES patchelf REQUIRED)
+
+add_library(libninja STATIC IMPORTED)
+set_target_properties(libninja PROPERTIES
+    IMPORTED_LOCATION "${NINJA_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${NINJA_INCLUDE_DIR}/ninja")
+add_library(libpatchelf STATIC IMPORTED)
+set_target_properties(libpatchelf PROPERTIES
+    IMPORTED_LOCATION "${PATCHELF_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${PATCHELF_INCLUDE_DIR}")
+add_library(expected_fs INTERFACE)
+add_library(expected_fs::expected_fs ALIAS expected_fs)
+target_include_directories(expected_fs INTERFACE "${CMAKE_SOURCE_DIR}/external")
+
 find_program(BASH_PROGRAM bash REQUIRED)
 find_program(CP_PROGRAM cp REQUIRED)
 find_program(CC_PROGRAM cc REQUIRED)

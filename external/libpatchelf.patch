@@ -1,0 +1,757 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 4761582..6bd29e9 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -3,10 +3,21 @@ cmake_minimum_required(VERSION 3.5)
+ project(patchelf)
+ 
+ file(READ version VERSION)
++string(STRIP "${VERSION}" VERSION_STRING)
+ 
+ include(GNUInstallDirs)
+ 
+ add_subdirectory(src)
++include(CTest)
++if(BUILD_TESTING)
++  add_library(libpatchelf_fixture SHARED tests/libpatchelf-fixture.c)
++  set_target_properties(libpatchelf_fixture PROPERTIES
++    OUTPUT_NAME patchelf-fixture SOVERSION 1)
++  add_executable(libpatchelf_api_test tests/libpatchelf-api.cc)
++  target_link_libraries(libpatchelf_api_test PRIVATE libpatchelf)
++  add_test(NAME libpatchelf_api COMMAND libpatchelf_api_test
++    $<TARGET_FILE:libpatchelf_fixture> libpatchelf-fixture.so.1)
++endif()
+ # add_subdirectory(tests) # TODO
+ 
+ install(FILES patchelf.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)
+diff --git a/README.md b/README.md
+index ecc11ca..be0b507 100644
+--- a/README.md
++++ b/README.md
+@@ -3,6 +3,24 @@
+ PatchELF is a simple utility for modifying existing ELF executables and
+ libraries.  In particular, it can do the following:
+ 
++The C++17 library is available as `libpatchelf.a` with the public header
++`libpatchelf.h`. It can read `DT_NEEDED`, `DT_SONAME`, and the effective
++RPATH/RUNPATH, and append directories to the RPATH/RUNPATH:
++
++```cpp
++#include <libpatchelf.h>
++
++patchelf::ElfFile elf("program");
++auto dependencies = elf.getNeeded();
++auto soname = elf.getSoname(); // std::optional<std::string>
++elf.addRPath("/opt/my-libs");
++elf.save();
++```
++
++`save()` writes changes to the original file. An `ElfFile` can be saved once;
++further changes require opening it again. Errors are reported as C++
++exceptions. Link with `-lpatchelf`.
++
+ * Change the dynamic loader ("ELF interpreter") of executables:
+ 
+   ```console
+diff --git a/configure.ac b/configure.ac
+index fee6302..ad5b65c 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -15,6 +15,8 @@ AC_CHECK_TOOL([STRINGS], [strings], [strings])
+ 
+ AM_PROG_CC_C_O
+ AC_PROG_CXX
++AM_PROG_AR
++AC_PROG_RANLIB
+ AC_LANG([C++])
+ AM_PROG_AS
+ 
+diff --git a/meson.build b/meson.build
+index 82d5bb6..01b04fe 100644
+--- a/meson.build
++++ b/meson.build
+@@ -11,6 +11,7 @@ project(
+ )
+ 
+ subdir('src')
++subdir('tests/libpatchelf-meson')
+ #subdir('tests') # TODO
+ 
+ install_man('patchelf.1')
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 2e6620e..2338449 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -3,10 +3,21 @@ set(CMAKE_CXX_EXTENSIONS OFF)
+ 
+ set(PAGESIZE 4096)
+ 
+-add_executable(${PROJECT_NAME} patchelf.cc elf.h patchelf.h)
++add_library(libpatchelf STATIC patchelf.cc elf.h patchelf.h libpatchelf.h)
++set_target_properties(libpatchelf PROPERTIES OUTPUT_NAME patchelf)
++target_include_directories(libpatchelf PUBLIC
++  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
++  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
++
++add_executable(patchelf patchelf-main.cc)
++target_link_libraries(patchelf PRIVATE libpatchelf)
+ 
+ target_compile_definitions(
+-  patchelf PRIVATE PAGESIZE=${PAGESIZE}
++  libpatchelf PRIVATE PAGESIZE=${PAGESIZE}
+                    PACKAGE_STRING="patchelf ${VERSION_STRING}")
+ 
+-install(TARGETS patchelf RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
++install(TARGETS patchelf libpatchelf
++  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
++  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
++  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
++install(FILES libpatchelf.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+diff --git a/src/Makefile.am b/src/Makefile.am
+index 93e92d8..afa9513 100644
+--- a/src/Makefile.am
++++ b/src/Makefile.am
+@@ -19,4 +19,8 @@ endif
+ 
+ bin_PROGRAMS = patchelf
+ 
+-patchelf_SOURCES = patchelf.cc elf.h patchelf.h
++lib_LIBRARIES = libpatchelf.a
++libpatchelf_a_SOURCES = patchelf.cc elf.h patchelf.h libpatchelf.h
++patchelf_SOURCES = patchelf-main.cc
++patchelf_LDADD = libpatchelf.a
++include_HEADERS = libpatchelf.h
+diff --git a/src/libpatchelf.h b/src/libpatchelf.h
+new file mode 100644
+index 0000000..96d8d67
+--- /dev/null
++++ b/src/libpatchelf.h
+@@ -0,0 +1,43 @@
++#pragma once
++
++#include <filesystem>
++#include <memory>
++#include <optional>
++#include <string>
++#include <vector>
++
++namespace patchelf {
++
++    class ElfFile {
++    public:
++        explicit ElfFile(const std::filesystem::path& path);
++        ~ElfFile();
++
++        ElfFile(ElfFile&&) noexcept;
++        ElfFile& operator=(ElfFile&&) noexcept;
++
++        ElfFile(const ElfFile&) = delete;
++        ElfFile& operator=(const ElfFile&) = delete;
++
++        [[nodiscard]]
++        std::vector<std::string> getNeeded() const;
++
++        [[nodiscard]]
++        std::optional<std::string> getSoname() const;
++
++        [[nodiscard]]
++        std::string getRPath() const;
++
++        void addRPath(const std::string& directory);
++
++        [[nodiscard]]
++        bool isChanged() const noexcept;
++
++        void save();
++
++    private:
++        struct Impl;
++        std::unique_ptr<Impl> impl_;
++    };
++
++}
+diff --git a/src/meson.build b/src/meson.build
+index c6204ef..a8db54f 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -9,10 +9,13 @@ endif
+ 
+ config_h = configure_file(output : 'config.h', configuration : confdata)
+ 
+-executable(
++patchelf_lib = static_library(
+   'patchelf',
+-  [ 'patchelf.cc', 'patchelf.h', config_h ],
++  [ 'patchelf.cc', 'patchelf.h', 'libpatchelf.h', config_h ],
+   include_directories : include_directories('.'),
+   cpp_args : [ '-include', meson.current_build_dir() / 'config.h' ],
+   install : true,
+ )
++
++executable('patchelf', 'patchelf-main.cc', link_with : patchelf_lib, install : true)
++install_headers('libpatchelf.h')
+diff --git a/src/patchelf-main.cc b/src/patchelf-main.cc
+new file mode 100644
+index 0000000..9ace1ee
+--- /dev/null
++++ b/src/patchelf-main.cc
+@@ -0,0 +1,6 @@
++int patchelf_main(int argc, char * * argv);
++
++int main(int argc, char * * argv)
++{
++    return patchelf_main(argc, argv);
++}
+diff --git a/src/patchelf.cc b/src/patchelf.cc
+index 1e55df0..831c5ee 100644
+--- a/src/patchelf.cc
++++ b/src/patchelf.cc
+@@ -22,6 +22,7 @@
+ #include <map>
+ #include <memory>
+ #include <optional>
++#include <filesystem>
+ #include <set>
+ #include <sstream>
+ #include <stdexcept>
+@@ -29,6 +30,8 @@
+ #include <string_view>
+ #include <unordered_map>
+ #include <unordered_set>
++#include <variant>
++#include <type_traits>
+ #include <vector>
+ 
+ #include <cassert>
+@@ -45,6 +48,7 @@
+ 
+ #include "elf.h"
+ #include "patchelf.h"
++#include "libpatchelf.h"
+ 
+ #ifndef PACKAGE_STRING
+ #define PACKAGE_STRING "patchelf"
+@@ -2193,20 +2197,122 @@ void ElfFile<ElfFileParamNames>::addNeeded(const std::set<std::string> & libs)
+ }
+ 
+ template<ElfFileParams>
+-void ElfFile<ElfFileParamNames>::printNeededLibs() const
++std::optional<std::string> ElfFile<ElfFileParamNames>::getSoname() const
+ {
+-    const auto shdrDynamic = findSectionHeader(".dynamic");
+-    const auto shdrDynStr = findSectionHeader(".dynstr");
++    if (rdi(hdr()->e_type) != ET_DYN)
++        return std::nullopt;
++
++    const auto& shdrDynamic =
++        findSectionHeader(".dynamic");
++
++    const auto& shdrDynStr =
++        findSectionHeader(".dynstr");
++
+     auto strTab = getStrTab(shdrDynStr);
++    auto dynSpan = getSectionSpan<Elf_Dyn>(shdrDynamic);
++
++    for (const auto* dyn = dynSpan.begin();
++         dyn < dynSpan.end() &&
++         rdi(dyn->d_tag) != DT_NULL;
++         ++dyn) {
++
++        if (rdi(dyn->d_tag) != DT_SONAME)
++            continue;
++
++        return std::string(
++            strTabEntry(
++                strTab,
++                rdi(dyn->d_un.d_val)
++            )
++        );
++    }
++
++    return std::nullopt;
++}
++
++template<ElfFileParams>
++std::vector<std::string> ElfFile<ElfFileParamNames>::getNeededLibs() const
++{
++    std::vector<std::string> result;
++
++    const auto& shdrDynamic =
++        findSectionHeader(".dynamic");
+ 
++    const auto& shdrDynStr =
++        findSectionHeader(".dynstr");
++
++    auto strTab = getStrTab(shdrDynStr);
+     auto dynSpan = getSectionSpan<Elf_Dyn>(shdrDynamic);
+ 
+-    for (const auto * dyn = dynSpan.begin(); dyn < dynSpan.end() && rdi(dyn->d_tag) != DT_NULL; dyn++) {
+-        if (rdi(dyn->d_tag) == DT_NEEDED) {
+-            const char *name = strTabEntry(strTab, rdi(dyn->d_un.d_val));
+-            printf("%s\n", name);
++    for (const auto* dyn = dynSpan.begin();
++         dyn < dynSpan.end() &&
++         rdi(dyn->d_tag) != DT_NULL;
++         ++dyn) {
++
++        if (rdi(dyn->d_tag) != DT_NEEDED)
++            continue;
++
++        result.emplace_back(
++            strTabEntry(
++                strTab,
++                rdi(dyn->d_un.d_val)
++            )
++        );
++    }
++
++    return result;
++}
++
++template<ElfFileParams>
++void ElfFile<ElfFileParamNames>::printNeededLibs() const
++{
++    for (const auto& name : getNeededLibs())
++        printf("%s\n", name.c_str());
++}
++
++template<ElfFileParams>
++std::string ElfFile<ElfFileParamNames>::getRPath() const
++{
++    const auto& shdrDynamic =
++        findSectionHeader(".dynamic");
++
++    const auto& shdrDynStr =
++        findSectionHeader(".dynstr");
++
++    auto strTab = getStrTab(shdrDynStr);
++    auto dynSpan = getSectionSpan<Elf_Dyn>(shdrDynamic);
++
++    std::optional<std::string> rpath;
++    std::optional<std::string> runpath;
++
++    for (const auto* dyn = dynSpan.begin();
++         dyn < dynSpan.end() &&
++         rdi(dyn->d_tag) != DT_NULL;
++         ++dyn) {
++
++        const auto tag = rdi(dyn->d_tag);
++
++        if (tag == DT_RPATH) {
++            rpath = strTabEntry(
++                strTab,
++                rdi(dyn->d_un.d_val)
++            );
++        }
++        else if (tag == DT_RUNPATH) {
++            runpath = strTabEntry(
++                strTab,
++                rdi(dyn->d_un.d_val)
++            );
+         }
+     }
++
++    if (runpath)
++        return *runpath;
++
++    if (rpath)
++        return *rpath;
++
++    return {};
+ }
+ 
+ 
+@@ -3294,7 +3400,7 @@ static int mainWrapped(int argc, char * * argv)
+     return 0;
+ }
+ 
+-int main(int argc, char * * argv)
++int patchelf_main(int argc, char * * argv)
+ {
+ #ifdef __OpenBSD__
+     if (pledge("stdio rpath wpath cpath", NULL) == -1)
+@@ -3308,3 +3414,252 @@ int main(int argc, char * * argv)
+         return 1;
+     }
+ }
++
++namespace patchelf {
++
++using Elf32 = ::ElfFile<
++    Elf32_Ehdr,
++    Elf32_Phdr,
++    Elf32_Shdr,
++    Elf32_Nhdr,
++    Elf32_Addr,
++    Elf32_Off,
++    Elf32_Dyn,
++    Elf32_Sym,
++    Elf32_Versym,
++    Elf32_Verdef,
++    Elf32_Verdaux,
++    Elf32_Verneed,
++    Elf32_Vernaux,
++    Elf32_Rel,
++    Elf32_Rela,
++    32
++>;
++
++using Elf64 = ::ElfFile<
++    Elf64_Ehdr,
++    Elf64_Phdr,
++    Elf64_Shdr,
++    Elf64_Nhdr,
++    Elf64_Addr,
++    Elf64_Off,
++    Elf64_Dyn,
++    Elf64_Sym,
++    Elf64_Versym,
++    Elf64_Verdef,
++    Elf64_Verdaux,
++    Elf64_Verneed,
++    Elf64_Vernaux,
++    Elf64_Rel,
++    Elf64_Rela,
++    64
++>;
++
++// ------------------------------------------------------------
++// Private implementation
++// ------------------------------------------------------------
++
++struct ElfFile::Impl {
++
++    using Handle = std::variant<
++        std::unique_ptr<Elf32>,
++        std::unique_ptr<Elf64>
++    >;
++
++    std::filesystem::path filename;
++
++    Handle elf;
++
++    std::vector<std::string> pendingRPaths;
++
++    bool saved = false;
++
++    static Handle load(const std::filesystem::path& path)
++    {
++        auto contents = readFile(path.string());
++
++        if (getElfType(contents).is32Bit) {
++            return std::make_unique<Elf32>(
++                std::move(contents)
++            );
++        }
++
++        return std::make_unique<Elf64>(
++            std::move(contents)
++        );
++    }
++
++    explicit Impl(const std::filesystem::path& path)
++        : filename(path),
++          elf(load(path))
++    {
++    }
++
++    template<typename Fn>
++    decltype(auto) visit(Fn&& fn)
++    {
++        return std::visit(
++            [&](auto& ptr) -> decltype(auto) {
++                return fn(*ptr);
++            },
++            elf
++        );
++    }
++
++    template<typename Fn>
++    decltype(auto) visit(Fn&& fn) const
++    {
++        return std::visit(
++            [&](const auto& ptr) -> decltype(auto) {
++                return fn(
++                    static_cast<const
++                        std::remove_reference_t<decltype(*ptr)>&>(
++                        *ptr
++                    )
++                );
++            },
++            elf
++        );
++    }
++};
++
++// ------------------------------------------------------------
++// Construction and ownership
++// ------------------------------------------------------------
++
++ElfFile::ElfFile(const std::filesystem::path& path)
++    : impl_(std::make_unique<Impl>(path))
++{
++}
++
++ElfFile::~ElfFile() = default;
++
++ElfFile::ElfFile(ElfFile&&) noexcept = default;
++
++ElfFile& ElfFile::operator=(ElfFile&&) noexcept = default;
++
++// ------------------------------------------------------------
++// Read-only operations
++// ------------------------------------------------------------
++
++std::vector<std::string> ElfFile::getNeeded() const
++{
++    return impl_->visit([](const auto& elf) {
++        return elf.getNeededLibs();
++    });
++}
++
++std::optional<std::string> ElfFile::getSoname() const
++{
++    return impl_->visit([](const auto& elf) {
++        return elf.getSoname();
++    });
++}
++
++std::string ElfFile::getRPath() const
++{
++    std::string result = impl_->visit(
++        [](const auto& elf) {
++            return elf.getRPath();
++        }
++    );
++
++    for (const auto& directory : impl_->pendingRPaths) {
++        if (!result.empty())
++            result += ":";
++
++        result += directory;
++    }
++
++    return result;
++}
++
++// ------------------------------------------------------------
++// Mutating operations
++// ------------------------------------------------------------
++
++void ElfFile::addRPath(const std::string& directory)
++{
++    if (impl_->saved)
++        throw std::logic_error(
++            "Cannot modify an ELF after save()"
++        );
++
++    if (directory.empty())
++        throw std::invalid_argument(
++            "RPATH directory must not be empty"
++        );
++
++    if (directory.find(':') != std::string::npos)
++        throw std::invalid_argument(
++            "RPATH directory must not contain ':'"
++        );
++
++    impl_->pendingRPaths.push_back(directory);
++}
++
++bool ElfFile::isChanged() const noexcept
++{
++    if (impl_->saved)
++        return false;
++
++    if (!impl_->pendingRPaths.empty())
++        return true;
++
++    return impl_->visit([](const auto& elf) {
++        return elf.isChanged();
++    });
++}
++
++// ------------------------------------------------------------
++// Persist changes
++// ------------------------------------------------------------
++
++void ElfFile::save()
++{
++    if (impl_->saved)
++        throw std::logic_error(
++            "ELF has already been saved"
++        );
++
++    if (!impl_->pendingRPaths.empty()) {
++
++        std::string addedRPath;
++
++        for (const auto& directory : impl_->pendingRPaths) {
++
++            if (!addedRPath.empty())
++                addedRPath += ":";
++
++            addedRPath += directory;
++        }
++
++        impl_->visit([&](auto& elf) {
++            elf.modifyRPath(
++                elf.rpAdd,
++                {},
++                addedRPath
++            );
++        });
++        impl_->pendingRPaths.clear();
++    }
++
++    const bool changed = impl_->visit(
++        [](const auto& elf) {
++            return elf.isChanged();
++        }
++    );
++
++    if (changed) {
++        impl_->visit([&](auto& elf) {
++            writeFile(
++                impl_->filename.string(),
++                elf.fileContents
++            );
++        });
++    }
++
++    impl_->saved = true;
++}
++
++} // namespace patchelf
+diff --git a/src/patchelf.h b/src/patchelf.h
+index 3049d91..65ec422 100644
+--- a/src/patchelf.h
++++ b/src/patchelf.h
+@@ -176,6 +176,15 @@ public:
+ 
+     void printNeededLibs() const;
+ 
++    [[nodiscard]]
++    std::vector<std::string> getNeededLibs() const;
++
++    [[nodiscard]]
++    std::optional<std::string> getSoname() const;
++
++    [[nodiscard]]
++    std::string getRPath() const;
++
+     void noDefaultLib();
+ 
+     void addDebugTag();
+diff --git a/tests/Makefile.am b/tests/Makefile.am
+index fe6c9b8..f51db96 100644
+--- a/tests/Makefile.am
++++ b/tests/Makefile.am
+@@ -76,8 +76,13 @@ build_TESTS = \
+   $(no_rpath_arch_TESTS)
+ 
+ TESTS = $(src_TESTS) $(build_TESTS)
++TESTS += libpatchelf-api.sh
++check_PROGRAMS += libpatchelf-api
++libpatchelf_api_SOURCES = libpatchelf-api.cc
++libpatchelf_api_CPPFLAGS = -I$(top_srcdir)/src
++libpatchelf_api_LDADD = ../src/libpatchelf.a
+ 
+-EXTRA_DIST = no-rpath-prebuild $(src_TESTS) no-rpath-prebuild.sh invalid-elf endianness empty-note \
++EXTRA_DIST = libpatchelf-api.sh no-rpath-prebuild $(src_TESTS) no-rpath-prebuild.sh invalid-elf endianness empty-note \
+ 			 overlapping-segments-after-rounding short-first-segment.gz
+ 
+ TESTS_ENVIRONMENT = PATCHELF_DEBUG=1 STRIP=$(STRIP) NM=$(NM) OBJDUMP=$(OBJDUMP) READELF=$(READELF) OBJCOPY=$(OBJCOPY) STRINGS=$(STRINGS)
+diff --git a/tests/libpatchelf-api.cc b/tests/libpatchelf-api.cc
+new file mode 100644
+index 0000000..19dbab5
+--- /dev/null
++++ b/tests/libpatchelf-api.cc
+@@ -0,0 +1,56 @@
++#include "libpatchelf.h"
++
++#include <cstdlib>
++#include <filesystem>
++#include <stdexcept>
++#include <string>
++#include <unistd.h>
++#include <vector>
++
++static void require(bool condition, const char * message)
++{
++    if (!condition)
++        throw std::runtime_error(message);
++}
++
++int main(int argc, char * argv[])
++{
++    require(argc == 2 || argc == 3, "expected ELF fixture and optional SONAME");
++
++    char name[] = "/tmp/libpatchelf-api-XXXXXX";
++    int fd = mkstemp(name);
++    require(fd >= 0, "mkstemp failed");
++    close(fd);
++    const std::filesystem::path copy(name);
++    std::filesystem::copy_file(argv[1], copy,
++        std::filesystem::copy_options::overwrite_existing);
++
++    const std::string first = "/tmp/libpatchelf-first";
++    const std::string second = "/tmp/libpatchelf-second";
++
++    patchelf::ElfFile elf(copy);
++    const auto needed = elf.getNeeded();
++    const auto soname = elf.getSoname();
++    const auto initialRPath = elf.getRPath();
++    require(!elf.isChanged(), "fresh ELF reported changed");
++    require(!needed.empty(), "fixture has no dynamic dependencies");
++    if (argc == 3)
++        require(soname == argv[2], "unexpected SONAME");
++
++    elf.addRPath(first);
++    elf.addRPath(second);
++    const auto expectedRPath = initialRPath.empty()
++        ? first + ":" + second
++        : initialRPath + ":" + first + ":" + second;
++    require(elf.isChanged(), "pending RPATH did not mark ELF changed");
++    require(elf.getRPath() == expectedRPath, "pending RPATH readback failed");
++    elf.save();
++    require(!elf.isChanged(), "saved ELF reported changed");
++
++    patchelf::ElfFile reopened(copy);
++    require(reopened.getRPath() == expectedRPath, "saved RPATH readback failed");
++    require(reopened.getNeeded() == needed, "dependencies changed");
++    require(reopened.getSoname() == soname, "SONAME changed");
++    reopened.save();
++    std::filesystem::remove(copy);
++}
+diff --git a/tests/libpatchelf-api.sh b/tests/libpatchelf-api.sh
+new file mode 100755
+index 0000000..2b9b4da
+--- /dev/null
++++ b/tests/libpatchelf-api.sh
+@@ -0,0 +1,2 @@
++#! /bin/sh -e
++./libpatchelf-api ./libsimple.so
+diff --git a/tests/libpatchelf-fixture.c b/tests/libpatchelf-fixture.c
+new file mode 100644
+index 0000000..2ed17e5
+--- /dev/null
++++ b/tests/libpatchelf-fixture.c
+@@ -0,0 +1,6 @@
++#include <stdio.h>
++
++int libpatchelf_fixture(void)
++{
++    return puts("libpatchelf fixture");
++}
+diff --git a/tests/libpatchelf-meson/meson.build b/tests/libpatchelf-meson/meson.build
+new file mode 100644
+index 0000000..317d766
+--- /dev/null
++++ b/tests/libpatchelf-meson/meson.build
+@@ -0,0 +1,5 @@
++fixture = shared_library('patchelf-fixture', '../libpatchelf-fixture.c', soversion : '1')
++api_test = executable('libpatchelf-api-test', '../libpatchelf-api.cc',
++  include_directories : include_directories('../../src'),
++  link_with : patchelf_lib)
++test('libpatchelf API', api_test, args : [fixture, 'libpatchelf-fixture.so.1'])

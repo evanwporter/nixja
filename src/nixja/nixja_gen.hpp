@@ -6,7 +6,7 @@
 #include <llvm/ADT/SmallVector.h>
 #include <tree_sitter/api.h>
 
-#include <expected_fs/expected_fs.hpp>
+#include <expected_fs.hpp>
 
 #include "common.hpp"
 

@@ -18,6 +18,8 @@ pkgs.stdenv.mkDerivation {
 
 	buildInputs = [
 		pkgs.argparse
+		pkgs.libninja
+		pkgs.libpatchelf
 		pkgs.fmt
 		pkgs.spdlog
 		pkgs.libblake3
