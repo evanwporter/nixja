@@ -96,7 +96,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
         json database = json::parse(input);
         if (!database.is_array() || database.empty())
             return Err("Compilation database must be a non-empty array");
-        spdlog::info("Scanning dependencies for {} compilation commands", database.size());
+        spdlog::debug("Scanning dependencies for {} compilation commands", database.size());
         spdlog::debug("Compilation database: {}; source root: {}", compilation_database.string(), source_root.string());
 
         const fs::path configured_task_path = NIXJA_TASK_PATH;
@@ -276,7 +276,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             fs::copy_file(store->printStorePath(drv), destination);
             spdlog::debug("Wrote derivation for {} to {}", target, destination);
         }
-        spdlog::info("Generated {} compilation derivations", database.size());
+        spdlog::debug("Generated {} compilation derivations", database.size());
         return { };
 
     } catch (const std::exception& error) {

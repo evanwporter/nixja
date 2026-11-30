@@ -1089,7 +1089,7 @@ Result<void> topo_process(
 
 Result<std::string> nixja_gen(const std::string& target, const fs::path& source_root, const fs::path& build_root) {
 
-    spdlog::info("[nixja-gen] Generating derivation for target '{}'", target);
+    spdlog::debug("[nixja-gen] Generating derivation for target '{}'", target);
     // Load Ninja build graph.
     const fs::path ninja_file = build_root / "build.ninja";
 
@@ -1183,7 +1183,7 @@ Result<std::string> nixja_gen(const std::string& target, const fs::path& source_
                                                           .inputDrvs = finalInputDrvs,
                                                       }));
 
-    spdlog::info("Generated derivation: {}", store->printStorePath(final_drv));
+    spdlog::debug("Generated derivation: {}", store->printStorePath(final_drv));
 
     return store->printStorePath(final_drv);
 }
