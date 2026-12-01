@@ -43,7 +43,7 @@ Well incremental compilation is something that nix lacks. In particular incremen
 
 Nix-Ninja was a major inspiration for this project, so I though it'd be good to summarize the differences between the two:
 
-(1) C++ vs Rust
+1) C++ vs Rust
     - This allows nixja to interface with libraries written in C++ such as
         - Clang/LLVM (for clang-scan-deps)
         - Ninja
@@ -51,11 +51,11 @@ Nix-Ninja was a major inspiration for this project, so I though it'd be good to 
         - Patchelf
     - Also not saying Nix-Ninja is one, but open source repos built in rust get a bad rep in my mind since they are usually slop coded.
 
-(2) Accurate dependency scanning
+2) Accurate dependency scanning
     - Nixja uses clang-scan-deps to parse the headers from every file.
     - Nix-Ninja uses some kind of regex based solution, which fails to understand the nuances of macros
 
-(3) (TODO) Ninja dyndeps
+3) (TODO) Ninja dyndeps
     - Nix-Ninja is built on N2 which doesn't support dyndeps
     - Nixja is built on Ninja which does support dyndeps
         - This means Nixja will eventually be able too support modules
