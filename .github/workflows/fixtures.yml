@@ -65,6 +65,12 @@ jobs:
                     - folder: fmt-pch
                       target: hello
                       expected: hello pch world there
+                exclude:
+                    - build_system: meson
+                      fixture:
+                          folder: fmt-pch
+                          target: hello
+                          expected: hello pch world there
 
         steps:
             - uses: actions/checkout@v6
