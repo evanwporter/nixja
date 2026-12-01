@@ -6,6 +6,8 @@ Drop in (not really) replacement for ninja.
 
 But the hope is to maintain first class support for Ninja files generated with Meson and CMake.
 
+</div>
+
 <!-- ## Use Cases -->
 <!---->
 <!-- Bringing incremental builds with Nix to the cloud. -->
@@ -27,7 +29,7 @@ $ nix run github:evanwporter/nixja -- -h
 For example to build this repo we can do
 
 ```shell
-cmake -S . -B build -GNinja
+$ cmake -S . -B build -GNinja
 $ nix run github:evanwporter/nixja -- -C build nixja
 ```
 
