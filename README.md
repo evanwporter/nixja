@@ -33,6 +33,31 @@ $ cmake -S . -B build -GNinja
 $ nix run github:evanwporter/nixja -- -C build nixja
 ```
 
+## Command limitations
+
+In order to provide a comprehensive enviornment `nixja` parses the programs from the shell commands (with the hopes of obtaining the `inputSrcs`.
+
+Not all shell commands can be parsed. For example enviornment variables won't get parsed.
+
+So if you get a program not found error then you can fix it by adding the program to the enviornment variable list `$NIXJA_SRCS`. This will get passed on too every generated derivations inputSrcs.
+
+```nix
+{
+    stdenv,
+    programA,
+    programB
+}: stdenv.mkDerivation {
+    ...
+
+    NIXJA_SRCS = [
+        programA
+        programB
+    ];
+
+    ...
+}
+```
+
 ## Importance
 
 Why is this project important?

@@ -32,6 +32,25 @@ std::string nixja_store_name(const std::string_view name, const std::string_view
     return prefix_with_separator + result;
 }
 
+/// Parse a enviornment variable that is a list
+/// ie: item1:item2:item3
+std::vector<std::string> parseEnvList(const char* envVar) {
+    std::vector<std::string> sources;
+
+    if (!envVar)
+        return sources;
+
+    std::istringstream stream(envVar);
+    std::string source;
+
+    while (std::getline(stream, source, ':')) {
+        if (!source.empty())
+            sources.push_back(source);
+    }
+
+    return sources;
+}
+
 /// TODO: think about moving this out of the header file
 Result<nix::Derivation> buildDerivation(
     const nix::ref<nix::Store>& store,
@@ -63,6 +82,8 @@ Result<nix::Derivation> buildDerivation(
         clang_tools.string(),
         find.string());
 
+    const auto nixjaSrcEnv = std::getenv("NIXJA_SRCS");
+
     json env = spec.extraEnv;
     env["name"] = derivation_name;
     env["PATH"] = spec.path.empty() ? core_path : core_path + ":" + spec.path;
@@ -71,6 +92,10 @@ Result<nix::Derivation> buildDerivation(
     env["installPhase"] = spec.installPhase;
     env["outputs"] = fmt::format("{}", fmt::join(spec.outputs, " "));
     env["requiredSystemFeatures"] = "recursive-nix";
+
+    // Forward the NIXJA_SRC to child derivations
+    env["NIXJA_SRCS"] = nixjaSrcEnv ? nixjaSrcEnv : "";
+
     json outputs = json::object();
     for (const auto& name : spec.outputs) {
         env[name] = nix::hashPlaceholder(name);
@@ -90,6 +115,14 @@ Result<nix::Derivation> buildDerivation(
 
     for (const auto& input : spec.inputSrcs)
         inputSrcs.push_back(input);
+
+    for (const auto& input : parseEnvList(nixjaSrcEnv)) {
+        if (!store->isInStore(input))
+            // TODO: Perhaps replace with a warning and continue statement
+            // TODO: Remove everything but the store path
+            return Err("NIXJA_SRCS input is outside the Nix store: {}", input);
+        inputSrcs.push_back(input);
+    }
 
     const json drv = {
         { "name", derivation_name },
