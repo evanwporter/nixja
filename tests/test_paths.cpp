@@ -42,3 +42,51 @@ TEST(Paths, NormalizeAndValidateProjectAndStorePaths) {
     EXPECT_FALSE(validate_output_path("../dangling", root, build, store).has_value());
     fs::remove_all(root);
 }
+
+TEST(Paths, NormalizationAndContainmentBoundaries) {
+    nix::initLibStore(false);
+    const auto store = nix::openStore("dummy://");
+    const fs::path root = "/tmp/nixja project";
+    const fs::path build = root / "build/nested";
+
+    EXPECT_TRUE(is_within(root, root));
+    EXPECT_TRUE(is_within(root / "build/../source file", root));
+    EXPECT_FALSE(is_within("/tmp/nixja project-other/file", root));
+    EXPECT_FALSE(is_within(root / "../outside", root));
+    EXPECT_FALSE(normalize_path("", root, build, store));
+
+    for (const auto& [input, expected] : std::vector<std::pair<fs::path, fs::path>> {
+             { "./objects/../main.o", "main.o" },
+             { "../../source file.cpp", "../../source file.cpp" },
+             { root / "include/header.h", "../../include/header.h" },
+             { build, "." },
+         }) {
+        SCOPED_TRACE(input.string());
+        const auto actual = normalize_path(input, root, build, store);
+        ASSERT_TRUE(actual.has_value());
+        EXPECT_EQ(*actual, expected);
+    }
+    EXPECT_FALSE(normalize_path("../../../outside", root, build, store));
+    EXPECT_FALSE(normalize_path("/tmp/nixja project-other/file", root, build, store));
+}
+
+TEST(Paths, ValidateSymlinkParentsAndSourceRootOutput) {
+    nix::initLibStore(false);
+    const auto store = nix::openStore("dummy://");
+    char directory[] = "/tmp/nixja-paths-XXXXXX";
+    ASSERT_NE(mkdtemp(directory), nullptr);
+    const fs::path root = directory;
+    const fs::path build = root / "build";
+    fs::create_directory(build);
+    fs::create_directory(root / "inside");
+    std::ofstream(root / "inside/file with spaces") << "input";
+    fs::create_directory_symlink("inside", root / "internal-link");
+    fs::create_directory_symlink("/tmp", root / "external-link");
+
+    EXPECT_TRUE(validate_input_path("../internal-link/file with spaces", root, build, store));
+    EXPECT_TRUE(validate_output_path("../internal-link/new/nested file", root, build, store));
+    EXPECT_FALSE(validate_output_path("../external-link/new-file", root, build, store));
+    EXPECT_FALSE(validate_output_path("..", root, build, store));
+    EXPECT_FALSE(validate_output_path("../../outside", root, build, store));
+    fs::remove_all(root);
+}

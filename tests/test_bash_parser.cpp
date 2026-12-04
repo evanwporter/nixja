@@ -1,9 +1,14 @@
 #include <gtest/gtest.h>
+#include <nix/store/globals.hh>
+#include <nix/store/store-open.hh>
 #include <tree_sitter/api.h>
 #include <tree_sitter/tree-sitter-bash.h>
 
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
+#include <unistd.h>
 #include <vector>
 
 #include "nixja_gen.hpp"
@@ -185,4 +190,39 @@ TEST_F(TreeSitterBash, ComplexCommand) {
                                                                            { "gcc", "gcc -o main main.c", 12 },
                                                                            { "echo", "echo \"hello\"", 33 },
                                                                        });
+}
+
+TEST_F(TreeSitterBash, AssignmentAndRedirection) {
+    expect_commands("MODE=fast ./tool 'input file' > 'output file'", {
+                                                                         { "./tool", "MODE=fast ./tool 'input file'", 10 },
+                                                                     });
+}
+
+TEST_F(TreeSitterBash, SubshellAndNestedSubstitution) {
+    expect_commands("(echo $(printf text))", {
+                                                 { "echo", "echo $(printf text)", 1 },
+                                                 { "printf", "printf text", 8 },
+                                             });
+}
+
+TEST(CommandPreparation, ResolvesRelativeExecutablesAndRewritesProjectPaths) {
+    nix::initLibStore(false);
+    const auto store = nix::openStore("dummy://");
+    char directory[] = "/tmp/nixja-command-XXXXXX";
+    ASSERT_NE(mkdtemp(directory), nullptr);
+    const std::filesystem::path root = directory;
+    const auto build = root / "build";
+    std::filesystem::create_directory(build);
+    std::ofstream(root / "generator") << "#!/bin/sh\n";
+
+    const std::string command = "../generator '" + (root / "input file").string() + "'";
+    const auto parsed = parseCommand(command, root, build, "build", "", store);
+    ASSERT_TRUE(parsed.has_value()) << parsed.error();
+    EXPECT_EQ(parsed->command, "../generator '.././input file'");
+    EXPECT_TRUE(parsed->inputSrcs.empty());
+
+    EXPECT_FALSE(parseCommand("../missing", root, build, "build", "", store));
+    EXPECT_FALSE(parseCommand("../../outside", root, build, "build", "", store));
+    EXPECT_FALSE(parseCommand("echo '", root, build, "build", "", store));
+    std::filesystem::remove_all(root);
 }
