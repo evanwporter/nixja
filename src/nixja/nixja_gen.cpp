@@ -1087,7 +1087,7 @@ Result<void> topo_process(
     return { };
 }
 
-Result<std::string> nixja_gen(const std::string& target, const fs::path& source_root, const fs::path& build_root, const fs::path& ninja_file) {
+Result<std::string> nixja_gen(const nix::ref<nix::Store> store, const std::string& target, const fs::path& source_root, const fs::path& build_root, const fs::path& ninja_file) {
 
     spdlog::debug("[nixja-gen] Generating derivation for target '{}'", target);
 
@@ -1107,11 +1107,6 @@ Result<std::string> nixja_gen(const std::string& target, const fs::path& source_
     spdlog::debug("Loaded Ninja manifest with {} edges", state.edges_.size());
 
     TRY_EC(fs::current_path(source_root));
-
-    nix::experimentalFeatureSettings.experimentalFeatures.set(
-        "ca-derivations dynamic-derivations");
-    nix::initLibStore(true);
-    const nix::ref<nix::Store> store = nix::openStore();
 
     std::vector<Derivation> edge_map(state.edges_.size());
     TRY(topo_process(

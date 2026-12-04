@@ -53,16 +53,21 @@ Result<void> nixja(const std::string& target, const fs::path& requested_dir, con
     if (build_relative.empty() || build_relative.is_absolute() || (*build_relative.begin() == ".."))
         return Err("Build directory must be inside the source root");
 
+    nix::logger->setPrintBuildLogs(true);
+    nix::experimentalFeatureSettings.experimentalFeatures.set(
+        "ca-derivations dynamic-derivations");
+
+    nix::initLibStore(true);
+    auto store = nix::openStore();
+
     const auto drv_path = TRY(nixja_gen(
+        store,
         target,
         source_root,
         build_dir,
         build_dir / ninja_file));
 
     try {
-        nix::logger->setPrintBuildLogs(true);
-        auto store = nix::openStore();
-
         // Building this one derivation causes Nix to resolve the generator's
         // dynamic output and build the derivation it emits.
         auto results = store->buildPathsWithResults(
