@@ -222,6 +222,11 @@ TEST(CommandPreparation, ResolvesRelativeExecutablesAndRewritesProjectPaths) {
     EXPECT_TRUE(parsed->inputSrcs.empty());
 
     EXPECT_FALSE(parseCommand("../missing", root, build, "build", "", store));
+    const auto generated = parseCommand((build / "bin/tool").string() + " --help", root, build, "build", "", store, { "bin/tool" });
+    ASSERT_TRUE(generated.has_value()) << generated.error();
+    EXPECT_EQ(generated->command, "\"$NIX_BUILD_TOP/\"'build/bin/tool' --help");
+    EXPECT_TRUE(generated->inputSrcs.empty());
+    EXPECT_FALSE(parseCommand((build / "bin/other").string(), root, build, "build", "", store, { "bin/tool" }));
     EXPECT_FALSE(parseCommand("../../outside", root, build, "build", "", store));
     EXPECT_FALSE(parseCommand("echo '", root, build, "build", "", store));
     std::filesystem::remove_all(root);

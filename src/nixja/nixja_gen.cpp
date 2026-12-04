@@ -277,7 +277,8 @@ Result<Command> parseCommand(
     const fs::path& build_root,
     const fs::path& build_relative,
     const std::string& source_store_path,
-    const nix::ref<nix::Store> store) {
+    const nix::ref<nix::Store> store,
+    const std::unordered_set<std::string>& generated_inputs) {
 
     TSParser* parser = ts_parser_new();
 
@@ -339,6 +340,23 @@ Result<Command> parseCommand(
             std::string(invocation.command));
 
         result.inputSrcs.insert(paths.begin(), paths.end());
+
+        if (programPath.is_absolute() || programPath.has_parent_path()) {
+            const auto path = TRY(normalize_path(programPath, source_root, build_root, store));
+            if (generated_inputs.contains(path.generic_string())) {
+                TRY(validate_output_path(path, source_root, build_root, store));
+                if (programPath.is_absolute()) {
+                    std::string quoted_path = "\"$NIX_BUILD_TOP/\"'";
+                    for (const char c : (build_relative / path).lexically_normal().generic_string())
+                        quoted_path += c == '\'' ? "'\\''" : std::string(1, c);
+                    quoted_path += "'";
+                    edits.push_back({ invocation.program_offset,
+                        invocation.program_offset + static_cast<uint32_t>(invocation.program.size()),
+                        quoted_path });
+                }
+                continue;
+            }
+        }
 
         if (programPath.is_absolute()) {
             const auto path = TRY(normalize_path(programPath, source_root, build_root, store));
@@ -547,6 +565,7 @@ Result<void> process_static_edge(
     collector.VisitNode(edge->outputs_.front());
 
     std::vector<std::string> store_inputs;
+    std::unordered_set<std::string> generated_inputs;
 
     for (const Node* input : collector.inputs()) {
         const Edge* producer = input->in_edge();
@@ -555,6 +574,8 @@ Result<void> process_static_edge(
             continue;
 
         const auto path = TRY(normalize_node_input(input, source_root, build_root, store));
+        if (producer)
+            generated_inputs.insert(path.generic_string());
 
         // If this file has no producer then its a source file and
         // needs to be added to the store.
@@ -608,7 +629,7 @@ Result<void> process_static_edge(
 
     task_spec.build_relative = build_relative;
     const auto parsed = TRY(parseCommand(
-        edge->EvaluateCommand(), source_root, build_root, build_relative, source_store_path, store));
+        edge->EvaluateCommand(), source_root, build_root, build_relative, source_store_path, store, generated_inputs));
     task_spec.command = parsed.command;
 
     /// Obtain working NIXJA_TASK_PATH

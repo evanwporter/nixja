@@ -47,6 +47,9 @@ jobs:
                     - folder: generated-header
                       target: main
                       expected: Hello generated header example!
+                    - folder: generated-tool
+                      target: main
+                      expected: Hello generated tool!
                     - folder: multi-source
                       target: main
                       expected: Hello multi-source example!
@@ -66,6 +69,11 @@ jobs:
                       target: hello
                       expected: hello pch world there
                 exclude:
+                    - build_system: meson
+                      fixture:
+                          folder: generated-tool
+                          target: main
+                          expected: Hello generated tool!
                     - build_system: meson
                       fixture:
                           folder: fmt-pch
@@ -142,7 +150,52 @@ jobs:
                       "$1" run "$GITHUB_WORKSPACE#nixja" -- -C build nix
                       test -x result/build/nix
                       result/build/nix --version
-                    '
+                    ' _ "$(command -v nix)"
+
+    clang-build:
+        needs: build
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v6
+
+            - uses: cachix/install-nix-action@v31
+              with:
+                  extra_nix_config: |
+                      extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
+
+            - uses: nix-community/cache-nix-action@v6
+              with:
+                  primary-key: nixja-${{ runner.os }}-${{ github.sha }}
+                  save: false
+
+            - name: Configure LLVM, Clang and Clang tools
+              shell: bash
+              run: |
+                  llvm_src=$(nix build --no-link --print-out-paths --impure --expr \
+                    '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.llvmPackages_22.llvm.src')
+                  clang_src=$(nix build --no-link --print-out-paths --impure --expr \
+                    '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.llvmPackages_22.clang-unwrapped.src')
+                  mkdir -p build/llvm-source/llvm
+                  cp -as "$llvm_src/llvm/." build/llvm-source/llvm
+                  ln -s "$llvm_src/cmake" build/llvm-source/cmake
+                  ln -s "$llvm_src/third-party" build/llvm-source/third-party
+                  ln -s "$clang_src/clang" build/llvm-source/clang
+                  ln -s "$clang_src/clang-tools-extra" build/llvm-source/clang-tools-extra
+                  nix develop --command cmake -S build/llvm-source/llvm -B build/llvm-build -G Ninja \
+                    '-DLLVM_ENABLE_PROJECTS=clang;clang-tools-extra' \
+                    -DLLVM_ENABLE_MODULES=OFF -DLLVM_TARGETS_TO_BUILD=Native \
+                    -DLLVM_INCLUDE_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+                  grep -Fx 'LLVM_ENABLE_MODULES:BOOL=OFF' build/llvm-build/CMakeCache.txt
+
+            - name: Build and verify Clang and clang-tidy with Nixja
+              run: |
+                  nix run .#nixja -- -C build/llvm-build clang
+                  test -x result/build/llvm-build/bin/clang
+                  result/build/llvm-build/bin/clang --version
+                  nix run .#nixja -- -C build/llvm-build clang-tidy
+                  test -x result/build/llvm-build/bin/clang-tidy
+                  result/build/llvm-build/bin/clang-tidy --version
 
     # Can nixja build itself
     self-build:
