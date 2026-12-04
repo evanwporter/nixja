@@ -1,7 +1,8 @@
 exit: 1
 stdout:
 stderr:
-[nixja] [info] [nixja-gen] Generating derivation for target 'out'
+[nixja] [debug] [nixja-gen] Generating derivation for target 'out'
 [nixja] [debug] Loaded Ninja manifest with 2 edges
+[nixja] [debug] Phony edge in closure: 0 (out)
 [nixja] [debug] Processing static edge 0: out
 [nixja] [error] <SOURCE>/nixja/nixja.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: No such file or directory

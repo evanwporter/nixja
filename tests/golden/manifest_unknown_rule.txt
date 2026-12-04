@@ -1,7 +1,7 @@
 exit: 1
 stdout:
 stderr:
-[nixja] [info] [nixja-gen] Generating derivation for target 'out'
+[nixja] [debug] [nixja-gen] Generating derivation for target 'out'
 [nixja] [error] <SOURCE>/nixja/nixja.cpp:<LINE>: <WORK>/build.ninja:1: unknown build rule 'missing'
 build out: missing input
            ^ near here

@@ -2,7 +2,7 @@ exit: 1
 stdout:
 stderr:
 Unknown argument: --bogus
-Usage: nixja [--help] [--version] [-C DIR] TARGET
+Usage: nixja [--help] [--version] [-C DIR] [-f FILE] TARGET
 
 A Ninja compatible build system for Nix.
 
@@ -12,4 +12,5 @@ Positional arguments:
 Optional arguments:
   -h, --help     shows help message and exits 
   -v, --version  prints version information and exits 
-  -C             Change to directory before doing anything else [nargs=0..1] [default: "./."]
+  -C             Change to DIR before doing anything else [nargs=0..1] [default: "./."]
+  -f             specify input build file [default=build.ninja] [nargs=0..1] [default: "build.ninja"]

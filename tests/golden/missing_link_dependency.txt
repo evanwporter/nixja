@@ -1,7 +1,7 @@
 exit: 1
 stdout:
 stderr:
-[nixja] [info] [nixja-gen] Generating derivation for target 'out'
+[nixja] [debug] [nixja-gen] Generating derivation for target 'out'
 [nixja] [debug] Loaded Ninja manifest with 1 edges
 [nixja] [debug] Processing static edge 0: out
-[nixja] [error] <SOURCE>/nixja/nixja.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: Cannot resolve input path '<WORK>/missing.o': No such file or directory
+[nixja] [error] <SOURCE>/nixja/nixja.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: Cannot resolve input path '<WORK>/missing.o': No such file or directory

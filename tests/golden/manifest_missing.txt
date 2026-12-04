@@ -1,5 +1,5 @@
 exit: 1
 stdout:
 stderr:
-[nixja] [info] [nixja-gen] Generating derivation for target 'out'
+[nixja] [debug] [nixja-gen] Generating derivation for target 'out'
 [nixja] [error] <SOURCE>/nixja/nixja.cpp:<LINE>: loading '<WORK>/build.ninja': No such file or directory
