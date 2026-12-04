@@ -54,6 +54,7 @@ Result<void> nixja(const std::string& target, const fs::path& requested_dir, con
         return Err("Build directory must be inside the source root");
 
     const auto drv_path = TRY(nixja_gen(
+        store,
         target,
         source_root,
         build_dir,
