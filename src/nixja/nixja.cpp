@@ -1,12 +1,17 @@
 #include <filesystem>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include <fmt/format.h>
 #include <fmt/ranges.h>
 
+#include <nix/store/derived-path.hh>
+#include <nix/store/downstream-placeholder.hh>
+#include <nix/store/globals.hh>
 #include <nix/store/store-api.hh>
+#include <nix/store/store-open.hh>
+#include <nix/util/logging.hh>
+#include <nix/util/serialise.hh>
 #include <nix/util/source-accessor.hh>
 
 #include <nlohmann/json.hpp>
@@ -22,37 +27,6 @@
 
 using json = nlohmann::json;
 namespace fs = expected_fs;
-
-// TODO: This can be made simpler
-Result<void> run_command(const std::vector<std::string>& args) {
-    std::vector<char*> argv;
-
-    for (const auto& arg : args)
-        argv.push_back(const_cast<char*>(arg.c_str()));
-
-    argv.push_back(nullptr);
-
-    pid_t pid = fork();
-
-    if (pid == -1)
-        // TODO: error
-        return Err("fork() failed");
-
-    if (pid == 0) {
-        execvp(argv[0], argv.data());
-        _exit(127);
-    }
-
-    int status;
-
-    if (waitpid(pid, &status, 0) == -1)
-        throw std::runtime_error("waitpid() failed");
-
-    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
-        return Err("Command failed: {}", fmt::join(args, " "));
-
-    return { };
-}
 
 // TODO: allow specifying a store that's not /nix/store
 // TODO: Test if I can run this in a standard nix derivation as if it was ninja or something
@@ -85,9 +59,24 @@ Result<void> nixja(const std::string& target, const fs::path& requested_dir, con
         build_dir,
         build_dir / ninja_file));
 
-    // Building this one derivation causes Nix to resolve the generator's
-    // dynamic output and build the derivation it emits.
-    TRY(run_command({ "nix", "build", "--print-build-logs", "--extra-experimental-features", "ca-derivations dynamic-derivations", "--show-trace", "--out-link", "result", drv_path + "^out" }));
+    try {
+        nix::logger->setPrintBuildLogs(true);
+        auto store = nix::openStore();
 
+        // Building this one derivation causes Nix to resolve the generator's
+        // dynamic output and build the derivation it emits.
+        auto results = store->buildPathsWithResults(
+            { nix::DerivedPath::parse(*store, drv_path + "^out") });
+
+        auto& result = results.at(0);
+        result.tryThrowBuildError();
+
+        const std::string output_path = store->printStorePath(
+            result.tryGetSuccess()->builtOutputs.at("out").outPath);
+
+        fmt::println("{}", output_path);
+    } catch (const nix::Error& error) {
+        return Err("Build failed: {}", error.what());
+    }
     return { };
 }
