@@ -31,35 +31,11 @@
 #include <mutex>
 #include <optional>
 
-#include "Opts.inc"
-
 using namespace clang;
 using namespace tooling;
 using namespace dependencies;
 
 namespace {
-
-    using namespace llvm::opt;
-    enum ID {
-        OPT_INVALID = 0, // This is not an option ID.
-#define OPTION(...) LLVM_MAKE_OPT_ID(__VA_ARGS__),
-#include "Opts.inc"
-#undef OPTION
-    };
-
-#define OPTTABLE_STR_TABLE_CODE
-#include "Opts.inc"
-#undef OPTTABLE_STR_TABLE_CODE
-
-#define OPTTABLE_PREFIXES_TABLE_CODE
-#include "Opts.inc"
-#undef OPTTABLE_PREFIXES_TABLE_CODE
-
-    const llvm::opt::OptTable::Info InfoTable[] = {
-#define OPTION(...) LLVM_CONSTRUCT_OPT_INFO(__VA_ARGS__),
-#include "Opts.inc"
-#undef OPTION
-    };
 
     class NixjaDependencyConsumer : public DependencyConsumer {
     public:
@@ -82,13 +58,6 @@ namespace {
         void handleVisibleModule(std::string) override { }
 
         void handleContextHash(std::string) override { }
-    };
-
-    class ScanDepsOptTable : public llvm::opt::GenericOptTable {
-    public:
-        ScanDepsOptTable() : GenericOptTable(OptionStrTable, OptionPrefixesTable, InfoTable) {
-            setGroupedShortOptions(true);
-        }
     };
 
     enum ResourceDirRecipeKind {
@@ -124,136 +93,6 @@ namespace {
 
     static bool RoundTripArgs = DoRoundTripDefault;
     static bool VerbatimArgs = false;
-
-    static void ParseArgs(int argc, char** argv) {
-        ScanDepsOptTable Tbl;
-        llvm::StringRef ToolName = argv[0];
-        llvm::opt::InputArgList Args = Tbl.parseArgs(argc, argv, OPT_UNKNOWN, Saver, [&](StringRef Msg) {
-            llvm::errs() << Msg << '\n';
-            std::exit(1);
-        });
-
-        if (Args.hasArg(OPT_help)) {
-            Tbl.printHelp(llvm::outs(), "clang-scan-deps [options]", "clang-scan-deps");
-            std::exit(0);
-        }
-        if (Args.hasArg(OPT_version)) {
-            llvm::outs() << ToolName << '\n';
-            llvm::cl::PrintVersionMessage();
-            std::exit(0);
-        }
-        if (const llvm::opt::Arg* A = Args.getLastArg(OPT_mode_EQ)) {
-            auto ModeType = llvm::StringSwitch<std::optional<ScanningMode>>(A->getValue())
-                                .Case("preprocess-dependency-directives", ScanningMode::DependencyDirectivesScan)
-                                .Case("preprocess", ScanningMode::CanonicalPreprocessing)
-                                .Default(std::nullopt);
-            if (!ModeType) {
-                llvm::errs() << ToolName
-                             << ": for the --mode option: Cannot find option named '"
-                             << A->getValue() << "'\n";
-                std::exit(1);
-            }
-            ScanMode = *ModeType;
-        }
-
-        if (const llvm::opt::Arg* A = Args.getLastArg(OPT_format_EQ)) {
-            auto FormatType = llvm::StringSwitch<std::optional<ScanningOutputFormat>>(A->getValue())
-                                  .Case("make", ScanningOutputFormat::Make)
-                                  .Case("p1689", ScanningOutputFormat::P1689)
-                                  .Case("experimental-full", ScanningOutputFormat::Full)
-                                  .Default(std::nullopt);
-            if (!FormatType) {
-                llvm::errs() << ToolName
-                             << ": for the --format option: Cannot find option named '"
-                             << A->getValue() << "'\n";
-                std::exit(1);
-            }
-            Format = *FormatType;
-        }
-
-        std::vector<std::string> OptimizationFlags = Args.getAllArgValues(OPT_optimize_args_EQ);
-        OptimizeArgs = ScanningOptimizations::None;
-        for (const auto& Arg : OptimizationFlags) {
-            auto Optimization = llvm::StringSwitch<std::optional<ScanningOptimizations>>(Arg)
-                                    .Case("none", ScanningOptimizations::None)
-                                    .Case("header-search", ScanningOptimizations::HeaderSearch)
-                                    .Case("system-warnings", ScanningOptimizations::SystemWarnings)
-                                    .Case("vfs", ScanningOptimizations::VFS)
-                                    .Case("canonicalize-macros", ScanningOptimizations::Macros)
-                                    .Case("ignore-current-working-dir", ScanningOptimizations::IgnoreCWD)
-                                    .Case("all", ScanningOptimizations::All)
-                                    .Default(std::nullopt);
-            if (!Optimization) {
-                llvm::errs()
-                    << ToolName
-                    << ": for the --optimize-args option: Cannot find option named '"
-                    << Arg << "'\n";
-                std::exit(1);
-            }
-            OptimizeArgs |= *Optimization;
-        }
-        if (OptimizationFlags.empty())
-            OptimizeArgs = ScanningOptimizations::Default;
-
-        if (const llvm::opt::Arg* A = Args.getLastArg(OPT_module_files_dir_EQ))
-            ModuleFilesDir = A->getValue();
-
-        if (const llvm::opt::Arg* A = Args.getLastArg(OPT_o))
-            OutputFileName = A->getValue();
-
-        EagerLoadModules = Args.hasArg(OPT_eager_load_pcm);
-
-        if (const llvm::opt::Arg* A = Args.getLastArg(OPT_j)) {
-            StringRef S { A->getValue() };
-            if (!llvm::to_integer(S, NumThreads, 0)) {
-                llvm::errs() << ToolName << ": for the -j option: '" << S
-                             << "' value invalid for uint argument!\n";
-                std::exit(1);
-            }
-        }
-
-        if (const llvm::opt::Arg* A = Args.getLastArg(OPT_compilation_database_EQ))
-            CompilationDB = A->getValue();
-
-        if (const llvm::opt::Arg* A = Args.getLastArg(OPT_module_names_EQ))
-            ModuleNames = A->getValue();
-
-        for (const llvm::opt::Arg* A : Args.filtered(OPT_dependency_target_EQ))
-            ModuleDepTargets.emplace_back(A->getValue());
-
-        if (const llvm::opt::Arg* A = Args.getLastArg(OPT_tu_buffer_path_EQ))
-            TranslationUnitFile = A->getValue();
-
-        DeprecatedDriverCommand = Args.hasArg(OPT_deprecated_driver_command);
-
-        if (const llvm::opt::Arg* A = Args.getLastArg(OPT_resource_dir_recipe_EQ)) {
-            auto Kind = llvm::StringSwitch<std::optional<ResourceDirRecipeKind>>(A->getValue())
-                            .Case("modify-compiler-path", RDRK_ModifyCompilerPath)
-                            .Case("invoke-compiler", RDRK_InvokeCompiler)
-                            .Default(std::nullopt);
-            if (!Kind) {
-                llvm::errs() << ToolName
-                             << ": for the --resource-dir-recipe option: Cannot find "
-                                "option named '"
-                             << A->getValue() << "'\n";
-                std::exit(1);
-            }
-            ResourceDirRecipe = *Kind;
-        }
-
-        PrintTiming = Args.hasArg(OPT_print_timing);
-
-        EmitVisibleModules = Args.hasArg(OPT_emit_visible_modules);
-
-        Verbose = Args.hasArg(OPT_verbose);
-
-        RoundTripArgs = Args.hasArg(OPT_round_trip_args);
-
-        VerbatimArgs = Args.hasArg(OPT_verbatim_args);
-
-        if (const llvm::opt::Arg* A = Args.getLastArgNoClaim(OPT_DASH_DASH))
-            CommandLine.assign(A->getValues().begin(), A->getValues().end());
-    }
 
     class SharedStream {
     public:
