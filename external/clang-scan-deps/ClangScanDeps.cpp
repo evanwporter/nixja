@@ -10,18 +10,14 @@
 
 #include "clang/DependencyScanning/DependencyScanningService.h"
 #include "clang/DependencyScanning/DependencyScanningWorker.h"
-#include "clang/Driver/Compilation.h"
 #include "clang/Frontend/CompilerInstance.h"
 #include "clang/Frontend/TextDiagnosticPrinter.h"
 #include "clang/Tooling/CommonOptionsParser.h"
 #include "clang/Tooling/DependencyScanningTool.h"
 #include "clang/Tooling/Tooling.h"
 #include "llvm/ADT/STLExtras.h"
-#include "llvm/ADT/Twine.h"
-#include "llvm/Support/CommandLine.h"
 #include "llvm/Support/FileUtilities.h"
 #include "llvm/Support/Format.h"
-#include "llvm/Support/JSON.h"
 #include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/Program.h"
 #include "llvm/Support/Signals.h"
@@ -34,7 +30,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <thread>
 
 #include "Opts.inc"
 
@@ -343,22 +338,16 @@ static void handleDiagnostics(StringRef Input, StringRef Diagnostics, SharedStre
     });
 }
 
-std::vector<ScanResult> clang_scan_deps_main(
-    int argc,
-    char** argv,
-    std::unique_ptr<tooling::CompilationDatabase> Compilations) {
+std::vector<ScanResult> clang_scan_deps(
+    std::unique_ptr<tooling::CompilationDatabase> Compilations,
+    const ScanOptions& options) {
+
     llvm::InitializeAllTargetInfos();
-    ParseArgs(argc, argv);
 
     if (!Compilations)
         throw std::runtime_error("Missing compilation database");
 
-    if (Format != ScanningOutputFormat::Make)
-        throw std::runtime_error("Unsupported scanning format");
-
-    llvm::cl::PrintOptionValues();
-
-    if (!VerbatimArgs) {
+    if (!options.verbatim_args) {
         Compilations = expandResponseFiles(
             std::move(Compilations),
             llvm::vfs::getRealFileSystem());
@@ -376,7 +365,7 @@ std::vector<ScanResult> clang_scan_deps_main(
     ResourceDirectoryCache ResourceDirCache;
 
     auto ArgsAdjuster =
-        [&ResourceDirCache](
+        [&ResourceDirCache, &options](
             const tooling::CommandLineArguments& Args,
             StringRef FileName) {
             std::string LastO;
@@ -430,7 +419,8 @@ std::vector<ScanResult> clang_scan_deps_main(
                 AdjustedArgs.push_back("/clang:" + LastO);
             }
 
-            if (!HasResourceDir && ResourceDirRecipe == RDRK_InvokeCompiler) {
+            if (!HasResourceDir && options.invoke_compiler_for_resource_dir) {
+
                 StringRef ResourceDir = ResourceDirCache.findResourceDir(
                     Args, ClangCLMode);
 
@@ -447,7 +437,7 @@ std::vector<ScanResult> clang_scan_deps_main(
             return AdjustedArgs;
         };
 
-    if (!VerbatimArgs)
+    if (!options.verbatim_args)
         AdjustingCompilations->appendArgumentsAdjuster(
             ArgsAdjuster);
 
@@ -511,10 +501,10 @@ std::vector<ScanResult> clang_scan_deps_main(
     };
 
     DependencyScanningService Service(
-        ScanMode,
+        options.mode,
         ScanningOutputFormat::Make,
-        OptimizeArgs,
-        EagerLoadModules,
+        options.optimizations,
+        options.eager_load_modules,
         /*TraceVFS=*/false);
 
     llvm::Timer T;
@@ -524,9 +514,9 @@ std::vector<ScanResult> clang_scan_deps_main(
         ScanningTask(Service);
     } else {
         llvm::DefaultThreadPool Pool(
-            llvm::hardware_concurrency(NumThreads));
+            llvm::hardware_concurrency(options.num_threads));
 
-        if (Verbose) {
+        if (options.verbose) {
             llvm::errs()
                 << "Running clang-scan-deps on "
                 << Inputs.size()
@@ -548,7 +538,7 @@ std::vector<ScanResult> clang_scan_deps_main(
 
     T.stopTimer();
 
-    if (PrintTiming) {
+    if (options.print_timing) {
         llvm::errs()
             << "wall time [s]\t"
             << "process time [s]\t"
@@ -567,16 +557,4 @@ std::vector<ScanResult> clang_scan_deps_main(
         throw std::runtime_error("Dependency scanning failed");
 
     return Results;
-}
-
-std::vector<ScanResult> clang_scan_deps(
-    std::unique_ptr<tooling::CompilationDatabase>
-        compilation_database) {
-    char tool_name[] = "clang-scan-deps";
-    char format[] = "-format=make";
-
-    char* args[] = { tool_name, format };
-
-    return clang_scan_deps_main(
-        2, args, std::move(compilation_database));
 }
