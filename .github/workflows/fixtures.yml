@@ -105,6 +105,7 @@ jobs:
                   EXPECTED: ${{ matrix.fixture.expected }}
               run: |
                   nix run .#nixja -- -C "./tests/data/$FOLDER/build/" "$TARGET"
+                  test -L ./result
                   printf '%s\n' "$EXPECTED" | cmp - <("./result/tests/data/$FOLDER/build/$TARGET")
 
     # Can nixja build itself
