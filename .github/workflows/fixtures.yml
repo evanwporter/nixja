@@ -123,6 +123,13 @@ jobs:
         steps:
             - uses: actions/checkout@v6
 
+            - name: Check out Nix
+              uses: actions/checkout@v6
+              with:
+                  repository: NixOS/nix
+                  ref: 2.35.6
+                  path: build/nix-source
+
             - uses: cachix/install-nix-action@v31
               with:
                   extra_nix_config: |
@@ -136,14 +143,11 @@ jobs:
             - name: Compile and verify the Nix CLI with Nixja
               shell: bash
               run: |
-                  mkdir -p build/nix-source
-                  cd build/nix-source
                   nix develop --impure --expr \
-                    '(builtins.getFlake (toString ./../..)).inputs.nixpkgs.legacyPackages.x86_64-linux.nix.nix-cli' \
+                    '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.nix.nix-cli' \
                     --command bash -e -c '
                       source "$stdenv/setup"
-                      unpackPhase
-                      cd "$sourceRoot"
+                      cd "$GITHUB_WORKSPACE/build/nix-source/src/nix"
                       patchPhase
                       mesonConfigurePhase
                       cd ..
@@ -159,6 +163,13 @@ jobs:
         steps:
             - uses: actions/checkout@v6
 
+            - name: Check out LLVM
+              uses: actions/checkout@v6
+              with:
+                  repository: llvm/llvm-project
+                  ref: llvmorg-22.1.8
+                  path: build/llvm-source
+
             - uses: cachix/install-nix-action@v31
               with:
                   extra_nix_config: |
@@ -172,16 +183,6 @@ jobs:
             - name: Configure LLVM, Clang and Clang tools
               shell: bash
               run: |
-                  llvm_src=$(nix build --no-link --print-out-paths --impure --expr \
-                    '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.llvmPackages_22.llvm.src')
-                  clang_src=$(nix build --no-link --print-out-paths --impure --expr \
-                    '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.llvmPackages_22.clang-unwrapped.src')
-                  mkdir -p build/llvm-source/llvm
-                  cp -as "$llvm_src/llvm/." build/llvm-source/llvm
-                  ln -s "$llvm_src/cmake" build/llvm-source/cmake
-                  ln -s "$llvm_src/third-party" build/llvm-source/third-party
-                  ln -s "$clang_src/clang" build/llvm-source/clang
-                  ln -s "$clang_src/clang-tools-extra" build/llvm-source/clang-tools-extra
                   nix develop --command cmake -S build/llvm-source/llvm -B build/llvm-build -G Ninja \
                     '-DLLVM_ENABLE_PROJECTS=clang;clang-tools-extra' \
                     -DLLVM_ENABLE_MODULES=OFF -DLLVM_TARGETS_TO_BUILD=Native \
