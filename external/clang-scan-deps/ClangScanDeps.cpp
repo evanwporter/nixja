@@ -343,19 +343,6 @@ static void handleDiagnostics(StringRef Input, StringRef Diagnostics, SharedStre
     });
 }
 
-// Technically, we don't need to sort the dependency list to get determinism.
-// Leaving these be will simply preserve the import order.
-static auto toJSONSorted(llvm::json::OStream& JOS, std::vector<ModuleID> V) {
-    llvm::sort(V);
-    return [&JOS, V = std::move(V)] {
-        for (const ModuleID& MID : V)
-            JOS.object([&] {
-                JOS.attribute("context-hash", StringRef(MID.ContextHash));
-                JOS.attribute("module-name", StringRef(MID.ModuleName));
-            });
-    };
-}
-
 std::vector<ScanResult> clang_scan_deps_main(
     int argc,
     char** argv,
