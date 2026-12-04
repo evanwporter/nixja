@@ -162,6 +162,8 @@
 											uv
 											python313
 											python3Packages.pytest
+
+											vhs
 										]
 										++ (with llvmPkgs; [
 												llvm
