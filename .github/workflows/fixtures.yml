@@ -108,6 +108,42 @@ jobs:
                   test -L ./result
                   printf '%s\n' "$EXPECTED" | cmp - <("./result/tests/data/$FOLDER/build/$TARGET")
 
+    nix-build:
+        needs: build
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v6
+
+            - uses: cachix/install-nix-action@v31
+              with:
+                  extra_nix_config: |
+                      extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
+
+            - uses: nix-community/cache-nix-action@v6
+              with:
+                  primary-key: nixja-${{ runner.os }}-${{ github.sha }}
+                  save: false
+
+            - name: Compile and verify the Nix CLI with Nixja
+              shell: bash
+              run: |
+                  mkdir -p build/nix-source
+                  cd build/nix-source
+                  nix develop --impure --expr \
+                    '(builtins.getFlake (toString ./../..)).inputs.nixpkgs.legacyPackages.x86_64-linux.nix.nix-cli' \
+                    --command bash -e -c '
+                      source "$stdenv/setup"
+                      unpackPhase
+                      cd "$sourceRoot"
+                      patchPhase
+                      mesonConfigurePhase
+                      cd ..
+                      "$1" run "$GITHUB_WORKSPACE#nixja" -- -C build nix
+                      test -x result/build/nix
+                      result/build/nix --version
+                    '
+
     # Can nixja build itself
     self-build:
         needs: build
