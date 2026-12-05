@@ -2,9 +2,9 @@
 
 # Nixja
 
-Drop in (not really) replacement for ninja.
+Drop in (not really) replacement for ninja in 1.7k LOC.
 
-But the hope is to maintain first class support for Ninja files generated with Meson and CMake.
+But the hope is to maintain first class support for Ninja files generated with Meson and CMake while also being very simple and maintainable.
 
 </div>
 
@@ -59,8 +59,6 @@ So if you get a program not found error then you can fix it by adding the progra
 ```
 
 ## Importance
-
-Why is this project important?
 
 Well incremental compilation is something that nix lacks. In particular incremental compilation in the cloud. The hope is that this project brings it up to date with projects like Bazel and Buck2.
 
