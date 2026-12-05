@@ -175,38 +175,6 @@ Result<StoreFile> add_input_to_store(
     const std::filesystem::path& source_root,
     const std::filesystem::path& dependency_root);
 
-/// Add local dependencies to the Nix store. Preserves their paths
-/// relative to the source root.
-template <std::ranges::input_range Range>
-Result<std::vector<StoreFile>> add_dependencies_to_store(
-    const Range& dependencies,
-    const nix::ref<nix::Store>& store,
-    const std::filesystem::path& source_root,
-    const std::filesystem::path& dependency_root) {
-
-    std::vector<StoreFile> store_paths;
-
-    if constexpr (std::ranges::sized_range<const Range>)
-        store_paths.reserve(std::ranges::size(dependencies));
-
-    for (const auto& dependency : dependencies) {
-        const std::filesystem::path path = [&] {
-            if constexpr (requires { dependency->path(); })
-                return std::filesystem::path(dependency->path());
-            else
-                return std::filesystem::path(dependency);
-        }();
-
-        store_paths.push_back(TRY(add_input_to_store(
-            path,
-            store,
-            source_root,
-            dependency_root)));
-    }
-
-    return store_paths;
-}
-
 /// Normalize a path to either:
 /// - a relative path from build_root to a location under source_root
 /// - an absolute Nix store path

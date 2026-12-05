@@ -225,7 +225,10 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 deps.local.size(),
                 deps.store.size());
 
-            const auto input_files = TRY(add_dependencies_to_store(deps.local, store, source_root, build_root));
+            std::vector<StoreFile> input_files;
+            input_files.reserve(deps.local.size());
+            for (const auto& path : deps.local)
+                input_files.push_back(TRY(add_input_to_store(path, store, source_root, build_root)));
 
             TaskSpec task {
                 // input_files are passed to nixja-task because its needs to link these files to places
