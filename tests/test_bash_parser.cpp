@@ -221,6 +221,11 @@ TEST(CommandPreparation, ResolvesRelativeExecutablesAndRewritesProjectPaths) {
     EXPECT_EQ(parsed->command, "../generator '.././input file'");
     EXPECT_TRUE(parsed->inputSrcs.empty());
 
+    std::filesystem::create_directory(build / "work");
+    const auto nested = parseCommand("cd " + (build / "work").string() + " && ../generator", root, build, "build", "", store);
+    ASSERT_TRUE(nested.has_value()) << nested.error();
+    EXPECT_NE(nested->command.find("mkdir -p -- \"$NIX_BUILD_TOP/\"'build/work' && cd "), std::string::npos);
+
     EXPECT_FALSE(parseCommand("../missing", root, build, "build", "", store));
     const auto generated = parseCommand((build / "bin/tool").string() + " --help", root, build, "build", "", store, { "bin/tool" });
     ASSERT_TRUE(generated.has_value()) << generated.error();
