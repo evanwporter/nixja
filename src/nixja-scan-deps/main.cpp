@@ -132,6 +132,12 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                     const fs::path wrapper = item.get<std::string>();
                     if (!fs::exists(wrapper / "bin" / compiler_name))
                         continue;
+                    // Clang's in-process driver otherwise searches host system
+                    // directories, even when the wrapped compiler is GCC.
+                    // Nix wrapper flags and the scanner wrapper provide the
+                    // intended system include paths explicitly.
+                    if (fs::exists(wrapper / "nix-support" / "cc-cflags"))
+                        args.push_back("-nostdlibinc");
                     for (const auto* name : { "cc-cflags", "libc-cflags", "libcxx-cxxflags" }) {
                         std::ifstream flags_file(wrapper / "nix-support" / name);
                         if (!flags_file)
