@@ -192,13 +192,34 @@ jobs:
                   grep -Fx 'LLVM_ENABLE_MODULES:BOOL=OFF' build/llvm-build/CMakeCache.txt
 
             - name: Build and verify Clang and clang-tidy with Nixja
+              shell: bash
               run: |
+                  (
+                      while true; do
+                          date -u
+                          free -m
+                          df -h / /nix
+                          ps -eo pid,ppid,rss,vsz,comm --sort=-rss | head -16 || true
+                          sleep 15
+                      done
+                  ) > "$RUNNER_TEMP/clang-resources.log" 2>&1 &
+                  monitor_pid=$!
+                  trap 'kill "$monitor_pid" 2>/dev/null || true; wait "$monitor_pid" 2>/dev/null || true' EXIT
                   nix run .#nixja -- -C build/llvm-build clang
                   test -x result/build/llvm-build/bin/clang
                   result/build/llvm-build/bin/clang --version
                   nix run .#nixja -- -C build/llvm-build clang-tidy
                   test -x result/build/llvm-build/bin/clang-tidy
                   result/build/llvm-build/bin/clang-tidy --version
+
+            - name: Report Clang build diagnostics
+              if: failure()
+              run: |
+                  if [ -f "$RUNNER_TEMP/clang-resources.log" ]; then
+                      tail -n 120 "$RUNNER_TEMP/clang-resources.log"
+                  fi
+                  sudo dmesg -T | tail -n 120 || true
+                  sudo journalctl -u nix-daemon --no-pager -n 120 || true
 
     # Can nixja build itself
     self-build:
