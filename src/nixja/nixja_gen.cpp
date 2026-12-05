@@ -951,7 +951,7 @@ Result<void> process_dyndep_edge(
 /// See LC Course Scheduling
 /// TODO: only process target closure
 Result<void> topo_process(
-    const std::string& target,
+    const std::vector<const Node*>& targets,
     const State& state,
     const nix::ref<nix::Store> store,
     std::vector<Derivation>& edge_map,
@@ -969,20 +969,21 @@ Result<void> topo_process(
     /// A edge in this queue means that all of its dependencies have been processed
     std::queue<const Edge*> queue;
 
-    const Node* target_node = state.LookupNode(target);
-    if (target_node == nullptr)
-        return Err("Unknown Ninja target '{}'", target);
-
     // Obtains the entire closure for target node
     InputsCollector collector;
-    collector.VisitNode(target_node);
+    for (const auto* node : targets)
+        collector.VisitNode(node);
 
     /// Every edge that produces a node needed by target_node either directly or indirectly
     std::unordered_set<const Edge*> closure;
 
     // Include the target's own producing edge.
-    if (const auto edge = target_node->in_edge())
-        closure.insert(edge);
+    std::unordered_set<const Edge*> target_edges;
+    for (const auto* node : targets)
+        if (const auto edge = node->in_edge()) {
+            closure.insert(edge);
+            target_edges.insert(edge);
+        }
 
     // Add all edges that produce a dependency (direct or indirect)
     for (const auto node : collector.inputs())
@@ -1074,7 +1075,7 @@ Result<void> topo_process(
             // Phony dependencies only express graph ordering. Their real
             // dependencies are collected transitively by the consuming edge.
             // The requested phony target still needs an output derivation.
-            if (edge->is_phony() && edge != target_node->in_edge()) {
+            if (edge->is_phony() && !target_edges.contains(edge)) {
                 ++processed;
                 mark_processed(edge);
                 continue;
@@ -1145,14 +1146,19 @@ Result<void> topo_process(
     }
 
     if (processed != closure.size())
-        return Err("Could not process all Ninja edges for '{}': dependency cycle or unsupported graph", target);
+        return Err("Could not process all Ninja edges: dependency cycle or unsupported graph");
 
     return { };
 }
 
-Result<std::string> nixja_gen(const nix::ref<nix::Store> store, const std::string& target, const fs::path& source_root, const fs::path& build_root, const fs::path& ninja_file) {
+Result<std::string> nixja_gen(
+    const nix::ref<nix::Store> store,
+    const std::vector<std::string>& requested_targets,
+    const fs::path& source_root,
+    const fs::path& build_root,
+    const fs::path& ninja_file) {
 
-    spdlog::debug("[nixja-gen] Generating derivation for target '{}'", target);
+    spdlog::debug("[nixja-gen] Generating derivations for {} requested targets", requested_targets.size());
 
     // Change CWD to `build_dir` because if the `ninja_file` has any relative includes
     // then it will look relative to the `build_dir`
@@ -1167,13 +1173,31 @@ Result<std::string> nixja_gen(const nix::ref<nix::Store> store, const std::strin
     if (!parser.Load(ninja_file.string(), &error))
         return Err(error);
 
+    std::vector<const Node*> targets;
+    if (requested_targets.empty()) {
+        const auto defaults = state.DefaultNodes(&error);
+        if (!error.empty())
+            return Err(error);
+        if (defaults.empty())
+            return Err("Ninja manifest has no default targets");
+        targets.assign(defaults.begin(), defaults.end());
+    } else {
+        for (const auto& name : requested_targets) {
+            const Node* node = state.LookupNode(name);
+            if (!node)
+                return Err("Unknown Ninja target '{}'", name);
+            if (std::find(targets.begin(), targets.end(), node) == targets.end())
+                targets.push_back(node);
+        }
+    }
+
     spdlog::debug("Loaded Ninja manifest with {} edges", state.edges_.size());
 
     TRY_EC(fs::current_path(source_root));
 
     std::vector<Derivation> edge_map(state.edges_.size());
     TRY(topo_process(
-        target,
+        targets,
         state,
         store,
         edge_map,
@@ -1181,59 +1205,56 @@ Result<std::string> nixja_gen(const nix::ref<nix::Store> store, const std::strin
         build_root,
         build_root.lexically_relative(source_root)));
 
-    const Node* node = state.LookupNode(target);
+    json finalInputDrvs = json::object();
+    std::string install = "mkdir -p \"$out\"\n";
 
-    if (node == nullptr) {
-        // No such target in the loaded build graph.
-        // TODO: error
-        return Err("");
+    for (const Node* node : targets) {
+        const std::string target = node->path();
+
+        if (node == nullptr) {
+            // No such target in the loaded build graph.
+            // TODO: error
+            return Err("");
+        }
+
+        const Edge* target_edge = node->in_edge();
+
+        if (target_edge == nullptr) {
+            // The target is a source file or has no producing build edge.
+            // TODO: Error
+            return Err("");
+        }
+
+        const Derivation& target_derivation = edge_map[target_edge->id_];
+        if (target_derivation.derivation_store_path.empty())
+            return Err("No derivation generated for target '{}'", target);
+
+        // For a dynamic target, `target_derivation.derivation_store_path` is a *.drv.drv.
+        // We need to unwrap it to obtain the .drv which we then return
+        // and pass to nix-build to turn that .drv into a output
+
+        /// This derivation depends on a *.drv.drv file
+        auto& input = finalInputDrvs[target_derivation.derivation_path];
+        if (input.is_null())
+            input = { { "dynamicOutputs", json::object() }, { "outputs", json::array() } };
+
+        if (std::find(input["outputs"].begin(), input["outputs"].end(), target_derivation.output_name) == input["outputs"].end())
+            input["outputs"].push_back(target_derivation.output_name);
+
+        if (target_derivation.generates_drv)
+            input["dynamicOutputs"][target_derivation.output_name] = {
+                { "dynamicOutputs", json::object() }, { "outputs", json::array({ "out" }) }
+            };
+
+        install += fmt::format("cp -r \"{}/.\" \"$out/\"\nchmod -R u+w \"$out\"\n", target_derivation.output_path);
     }
-
-    const Edge* target_edge = node->in_edge();
-
-    if (target_edge == nullptr) {
-        // The target is a source file or has no producing build edge.
-        // TODO: Error
-        return Err("");
-    }
-
-    const Derivation& target_derivation = edge_map[target_edge->id_];
-    if (target_derivation.derivation_store_path.empty())
-        return Err("No derivation generated for target '{}'", target);
-
-    /// If we aren't building something that requires a dynamic derivation (and returns a drv)
-    /// then we can return early. The only commands that do this are ones that generate a depfile.
-    if (!target_derivation.generates_drv)
-        return target_derivation.derivation_store_path;
-
-    const auto generated_drv = nix::DownstreamPlaceholder::unknownCaOutput(
-        store->parseStorePath(target_derivation.derivation_store_path), target_derivation.output_name);
-    const auto generated_output = nix::DownstreamPlaceholder::unknownDerivation(
-        generated_drv, "out");
-
-    // `target_derivation.derivation_store_path` is a *.drv.drv.
-    // We need to unwrap it to obtain the .drv which we then return
-    // and pass to nix-build to turn that .drv into a output
-
-    /// This derivation depends on a *.drv.drv file
-    const json finalInputDrvs = {
-        { target_derivation.derivation_path, {
-                                                 { "dynamicOutputs", {
-                                                                         { target_derivation.output_name, {
-                                                                                                              { "dynamicOutputs", json::object() },
-                                                                                                              { "outputs", json::array({ "out" }) },
-                                                                                                          } },
-                                                                     } },
-                                                 { "outputs", json::array({ target_derivation.output_name }) },
-                                             } },
-    };
 
     /// The final derivation (*.drv)
     const auto final_drv = TRY(writeDerivation(store, {
-                                                          .name = target,
+                                                          .name = "nixja-targets",
                                                           .linkPhase = "",
                                                           .buildPhase = "",
-                                                          .installPhase = fmt::format("cp -r \"{}\" \"$out\"", generated_output.render()),
+                                                          .installPhase = install,
                                                           .outputMethod = "nar",
                                                           .inputSrcs = json::array(),
                                                           .inputDrvs = finalInputDrvs,
