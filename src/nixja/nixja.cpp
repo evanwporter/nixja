@@ -5,15 +5,9 @@
 #include <fmt/format.h>
 #include <fmt/ranges.h>
 
-#include <nix/store/derived-path.hh>
-#include <nix/store/downstream-placeholder.hh>
 #include <nix/store/globals.hh>
 #include <nix/store/local-fs-store.hh>
 #include <nix/store/store-api.hh>
-#include <nix/store/store-open.hh>
-#include <nix/util/logging.hh>
-#include <nix/util/serialise.hh>
-#include <nix/util/source-accessor.hh>
 
 #include <nlohmann/json.hpp>
 
