@@ -218,7 +218,7 @@ TEST(CommandPreparation, ResolvesRelativeExecutablesAndRewritesProjectPaths) {
     const std::string command = "../generator '" + (root / "input file").string() + "'";
     const auto parsed = parseCommand(command, root, build, "build", "", store);
     ASSERT_TRUE(parsed.has_value()) << parsed.error();
-    EXPECT_EQ(parsed->command, "../generator '.././input file'");
+    EXPECT_EQ(parsed->command, "../generator ''\"$NIX_BUILD_TOP/\"'input file'");
     EXPECT_TRUE(parsed->inputSrcs.empty());
 
     std::filesystem::create_directory(build / "work");

@@ -123,6 +123,20 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 if (args.empty())
                     return Err("Compilation command is empty");
 
+                // The scanner does not run a shell to expand staged project paths.
+                for (auto& arg : args) {
+                    std::string expanded(arg);
+                    for (const std::string variable : { "${NIX_BUILD_TOP}", "$NIX_BUILD_TOP/" }) {
+                        size_t pos = 0;
+                        while ((pos = expanded.find(variable, pos)) != std::string::npos) {
+                            const auto replacement = source_root.string() + (variable.back() == '/' ? "/" : "");
+                            expanded.replace(pos, variable.size(), replacement);
+                            pos += replacement.size();
+                        }
+                    }
+                    arg = saver.save(expanded).data();
+                }
+
                 // HACK: This is super hacky
                 // Ideally we set C_INCLUDE_PATH & CXX_INCLUDE_PATH in a wrapper script
                 // Clang's in-process driver does not run Nix compiler wrappers.

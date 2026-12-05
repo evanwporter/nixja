@@ -140,17 +140,8 @@ Result<fs::path> normalize_node_input(
 }
 
 // CMake may embed source-tree paths in commands executed in the staged tree.
-void rewrite_project_paths(std::string& command, const fs::path& source_root, const fs::path& build_relative, bool changes_directory) {
+void rewrite_project_paths(std::string& command, const fs::path& source_root) {
     const std::string prefix = source_root.string() + "/";
-    if (!changes_directory) {
-        const std::string replacement = fs::path(".").lexically_relative(build_relative).generic_string() + "/";
-        size_t position = 0;
-        while ((position = command.find(prefix, position)) != std::string::npos) {
-            command.replace(position, prefix.size(), replacement);
-            position += replacement.size();
-        }
-        return;
-    }
     std::string rewritten;
     char quote = 0;
     for (size_t i = 0; i < command.size();) {
@@ -345,14 +336,12 @@ Result<Command> parseCommand(
     };
 
     std::vector<TextEdit> edits;
-    bool changes_directory = false;
 
     for (const auto& invocation : commands) {
         const std::string program(invocation.program);
         const fs::path programPath(program);
 
         if (program == "cd") {
-            changes_directory = true;
             llvm::BumpPtrAllocator allocator;
             llvm::StringSaver saver(allocator);
             llvm::SmallVector<const char*> args;
@@ -453,7 +442,7 @@ Result<Command> parseCommand(
 
     // Apply replacements
     apply_edits(result.command, edits);
-    rewrite_project_paths(result.command, source_root, build_relative, changes_directory);
+    rewrite_project_paths(result.command, source_root);
 
     return result;
 }
