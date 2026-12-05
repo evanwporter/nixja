@@ -41,7 +41,8 @@ struct Dependencies {
     std::unordered_set<std::string> store;
 };
 
-/// Filter out dependencies outside the source root
+/// Split the list of dependencies (provided by `clang-scan-deps`) into local
+/// and store.
 Result<Dependencies> classify_dependencies(
     const std::vector<std::string>& dependencies,
     const nix::ref<nix::Store>& store,

@@ -222,6 +222,8 @@ bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char
     // argv[0]; do not mistake arbitrary programs that take source paths for
     // compiler invocations.
     const std::string executable = fs::path(args.front()).filename().string();
+
+    /// TODO: Regex is a bad way of doing it
     static const std::regex compiler_name(
         R"((?:.+-)?(?:clang(?:\+\+)?|gcc|g\+\+|cc|c\+\+)(?:-[0-9]+(?:\.[0-9]+)*)?)");
     if (!std::regex_match(executable, compiler_name))
@@ -552,6 +554,73 @@ Result<void> create_derivation(
     return { };
 };
 
+struct ProcessedEdge {
+    std::vector<fs::path> inputs;
+    std::vector<fs::path> outputs;
+    std::vector<StoreFile> generated_inputs;
+    std::unordered_set<std::string> store_inputs;
+    Command command;
+};
+
+Result<ProcessedEdge> process_edge(
+    const Edge* edge,
+    const BuildContext& ctx,
+    const std::vector<Derivation>& edge_map) {
+    ProcessedEdge result;
+    std::unordered_set<std::string> generated_paths;
+    const auto& store = ctx.store;
+
+    // Generated headers can be hidden behind CMake's phony order-only
+    // dependencies, so stage the full input closure for the scanner.
+    InputsCollector collector;
+    collector.VisitNode(edge->outputs_.front());
+    for (const Node* input : collector.inputs()) {
+        const Edge* producer = input->in_edge();
+        if (producer && producer->is_phony())
+            continue;
+        const auto path = TRY(normalize_node_input(input, ctx));
+
+        // CMake uses the build directory itself as an order-only marker
+        // behind a phony edge. The task creates this directory directly.
+        // If the input is `.` then we skip it. CMake does this for some reason.
+        if (path == "." && !producer)
+            continue;
+        result.inputs.push_back(path);
+        if (producer) {
+            generated_paths.insert(path.generic_string());
+
+            // Otherwise a previous build edge / derivation produced it, and so
+            // we need to obtain the output path of the derivation.
+            // In other words this is a output path of another edge and has not been built yet
+            const auto destination = (ctx.build_relative / path).lexically_normal();
+            result.generated_inputs.emplace_back(
+                fs::path(edge_map[producer->id_].output_path) / destination, destination);
+
+            // A phony edge does not create its named output. Its result consists
+            // of the real files produced by the edges behind the alias.
+            if (edge->is_phony() && std::find(result.outputs.begin(), result.outputs.end(), path) == result.outputs.end())
+                result.outputs.push_back(path);
+        } else if (path.is_absolute()) {
+            // Its already in the nix store
+            const auto [root, subpath] = store->toStorePath(path.string());
+            result.store_inputs.insert(fs::path(store->printStorePath(root)).filename().string());
+        }
+    }
+    for (const auto* output : edge->is_phony() ? std::vector<Node*> { } : edge->outputs_) {
+        const auto path = TRY(normalize_path(output->path(), ctx.source_root, ctx.build_root, store));
+        TRY(validate_output_path(path, ctx.source_root, ctx.build_root, store));
+        result.outputs.push_back(path);
+    }
+    result.command = TRY(parseCommand(edge->EvaluateCommand(), ctx, generated_paths));
+    for (const auto& path : result.command.inputSrcs) {
+        if (store->isInStore(path)) {
+            const auto [root, subpath] = store->toStorePath(path);
+            result.store_inputs.insert(fs::path(store->printStorePath(root)).filename().string());
+        }
+    }
+    return result;
+}
+
 /// A static edge is one where all dependencies are known prior to build time
 Result<void> process_static_edge(
     const Edge* edge,
@@ -580,78 +649,25 @@ Result<void> process_static_edge(
     /// Tracks source files (ie: files that already exist and don't need to be created by
     /// a ninja edge). These files are then added to the store and then inputSrcs. They are
     /// also passed along as inputs to `nixja-task`.
-    InputsCollector collector;
-    collector.VisitNode(edge->outputs_.front());
-
-    std::vector<std::string> store_inputs;
-    std::unordered_set<std::string> generated_inputs;
-
-    for (const Node* input : collector.inputs()) {
-        const Edge* producer = input->in_edge();
-
-        if (producer && producer->is_phony())
-            continue;
-
-        const auto path = TRY(normalize_node_input(input, ctx));
-        if (producer)
-            generated_inputs.insert(path.generic_string());
-
-        // If this file has no producer then its a source file and
-        // needs to be added to the store.
-        if (producer == nullptr) {
-            // CMake uses the build directory itself as an order-only marker
-            // behind a phony edge. The task creates this directory directly.
-            if (path == ".")
-                continue;
-
-            // Its already in the nix store
-            if (path.is_absolute()) {
-                const auto [root, subpath] = store->toStorePath(path.string());
-
-                store_inputs.push_back(
-                    fs::path(store->printStorePath(root))
-                        .filename()
-                        .string());
-            } else {
-                task_spec.inputs.push_back(
-                    TRY(add_input_to_store(
-                        path, store, source_root, build_root)));
-            }
-
-            continue;
+    const auto processed = TRY(process_edge(edge, ctx, edge_map));
+    auto generated = processed.generated_inputs.begin();
+    for (const auto& path : processed.inputs) {
+        const auto destination = (build_relative / path).lexically_normal();
+        if (generated != processed.generated_inputs.end() && generated->file_relative == destination) {
+            task_spec.inputs.push_back(*generated++);
+        } else if (!path.is_absolute()) {
+            // If this file has no producer then its a source file and
+            // needs to be added to the store.
+            task_spec.inputs.push_back(TRY(add_input_to_store(path, store, source_root, build_root)));
         }
-
-        // Otherwise a previous build edge / derivation produced it, and so
-        // we need to obtain the output path of the derivation.
-        // In other words this is a output path of another edge and has not been built yet
-
-        task_spec.inputs.emplace_back(
-            fs::path(edge_map[producer->id_].output_path) / (build_relative / path).lexically_normal(),
-            (build_relative / path).lexically_normal());
-
-        // A phony edge does not create its named output. Its result consists
-        // of the real files produced by the edges behind the alias.
-        if (edge->is_phony() && std::find(task_spec.outputs.begin(), task_spec.outputs.end(), path) == task_spec.outputs.end())
-            task_spec.outputs.push_back(path);
     }
-
-    for (const auto* output : edge->is_phony() ? std::vector<Node*> { } : edge->outputs_) {
-        const auto path = TRY(normalize_path(
-            output->path(), source_root, build_root, store));
-
-        TRY(validate_output_path(
-            path, source_root, build_root, store));
-
+    for (const auto& path : processed.outputs)
         if (std::find(task_spec.outputs.begin(), task_spec.outputs.end(), path) == task_spec.outputs.end())
             task_spec.outputs.push_back(path);
-    }
-
     task_spec.build_relative = build_relative;
-    const auto parsed = TRY(parseCommand(
-        edge->EvaluateCommand(), ctx, generated_inputs));
-    task_spec.command = parsed.command;
+    task_spec.command = processed.command.command;
 
-    /// Obtain working NIXJA_TASK_PATH
+    // HACK: Obtain working NIXJA_TASK_PATH
     const fs::path configured_task_path = NIXJA_TASK_PATH;
     const fs::path task_path = configured_task_path.is_absolute()
         ? configured_task_path
@@ -670,14 +686,8 @@ Result<void> process_static_edge(
     json inputSrcs = json::array({
         fs::path(store->printStorePath(task_store_path)).filename().string(),
     });
-    for (const auto& input : store_inputs)
+    for (const auto& input : processed.store_inputs)
         inputSrcs.push_back(input);
-    for (const auto& path : parsed.inputSrcs) {
-        if (store->isInStore(path)) {
-            const auto [store_path, _] = store->toStorePath(path);
-            inputSrcs.push_back(fs::path(store->printStorePath(store_path)).filename().string());
-        }
-    }
     for (const auto& input : task_spec.inputs) {
         if (!store->isInStore(input.source_store_path.string()))
             continue;
@@ -714,7 +724,6 @@ Result<void> process_compilation_edge(
     std::vector<Derivation>& edge_map) {
     const auto& store = ctx.store;
     const auto& source_root = ctx.source_root;
-    const auto& build_root = ctx.build_root;
     const auto& build_relative = ctx.build_relative;
 
     /// Compilation database
@@ -748,62 +757,25 @@ Result<void> process_compilation_edge(
         const std::string output_name = batch_output_name(edge);
         outputs.push_back(output_name);
 
+        const auto processed = TRY(process_edge(edge, ctx, edge_map));
         /// Files that the ninja build edge produces when it runs
         json edge_outputs = json::array();
-
-        for (const auto* output : edge->outputs_) {
-            const auto path = TRY(normalize_path(
-                output->path(), source_root, build_root, store));
-
-            TRY(validate_output_path(
-                path, source_root, build_root, store));
-
+        for (const auto& path : processed.outputs)
             edge_outputs.push_back(path.generic_string());
-        }
-
-        auto parsed = TRY(parseCommand(edge->EvaluateCommand(), ctx));
-        for (const auto& path : parsed.inputSrcs) {
-            if (store->isInStore(path)) {
-                const auto [store_path, _] = store->toStorePath(path);
-                store_inputs.push_back(fs::path(store->printStorePath(store_path)).filename().string());
-            }
-        }
+        for (const auto& input : processed.store_inputs)
+            store_inputs.push_back(input);
 
         /// List of every input node for this edge
         json ninja_inputs = json::array();
+        for (const auto& path : processed.inputs)
+            if (path != ".")
+                ninja_inputs.push_back(path);
 
-        // Generated headers can be hidden behind CMake's phony order-only
-        // dependencies, so stage the full input closure for the scanner.
-        InputsCollector scan_inputs;
-        scan_inputs.VisitNode(edge->outputs_.front());
-
-        for (const Node* input : scan_inputs.inputs()) {
-            const Edge* producer = input->in_edge();
-
-            if (producer && producer->is_phony())
+        for (const auto& input : processed.generated_inputs) {
+            const auto& reference = input.source_store_path;
+            const auto& destination = input.file_relative;
+            if (destination == build_relative.lexically_normal())
                 continue;
-
-            const auto path = TRY(normalize_node_input(input, ctx));
-
-            // If the input is `.` then we skip it. CMake does this for some reason.
-            if (path == ".")
-                continue;
-
-            ninja_inputs.push_back(path);
-
-            if (!producer) {
-                if (path.is_absolute()) {
-                    const auto [root, subpath] = store->toStorePath(path.string());
-                    store_inputs.push_back(fs::path(store->printStorePath(root)).filename().string());
-                }
-                continue;
-            }
-
-            const auto destination = (build_relative / path).lexically_normal();
-
-            const auto reference = fs::path(edge_map[producer->id_].output_path)
-                / (build_relative / path).lexically_normal();
-
             // All scans in a batch share the same staging tree. Keep each
             // compilation's Ninja inputs, but create identical links only once.
             if (!staged_inputs.emplace(reference, destination).second)
@@ -823,12 +795,12 @@ Result<void> process_compilation_edge(
             { "directory", (source_root / build_relative).lexically_normal().string() },
 
             /// Inputs found by parsing the command
-            { "nixja_inputs", parsed.inputSrcs },
+            { "nixja_inputs", processed.command.inputSrcs },
 
             { "nixja_ninja_inputs", ninja_inputs },
             { "file", ninja_inputs[0] },
             { "output", edge->outputs_.front()->path() },
-            { "command", parsed.command },
+            { "command", processed.command.command },
             { "nixja_output", output_name },
             { "nixja_outputs", edge_outputs },
         });
@@ -1189,13 +1161,9 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
     std::string install = "mkdir -p \"$out\"\n";
 
     for (const Node* node : targets) {
-        const std::string target = node->path();
+        // TODO: Do I Need to check that node is not null?
 
-        if (node == nullptr) {
-            // No such target in the loaded build graph.
-            // TODO: error
-            return Err("");
-        }
+        const std::string target = node->path();
 
         const Edge* target_edge = node->in_edge();
 
