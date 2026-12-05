@@ -41,7 +41,7 @@
 
 19. ~~Test if I can integrate this into `meson`~~
 
-20. Use the nix socket inside build sandboxes as described in nix-ninja
+20. ~~Use the nix socket inside build sandboxes as described in nix-ninja~~
 
 21. Define a way to pass outside env into the derivation
 
@@ -71,7 +71,7 @@
 
 34. Look at whether I can use Ninja's output_test.py to test my own stuff in integration
 
-35. Think more seriously about how to handle the nuances of a shell command in NINJA
+35. ~~Think more seriously about how to handle the nuances of a shell command in NINJA~~
     - `libdash`
     - treesitter-bash
 
@@ -97,13 +97,13 @@
 
 44. Look into how phony rules are parsed
 
-45. Add support for `-f` argument to nixja
+45. ~~Add support for `-f` argument to nixja~~
 
 46. ~~Link against bash treesitter and use it to parse rudimentary bash commands~~
     - `: & clang ... & :`
         - Where `:`, `clang ...`, `:` would get parsed as seperate commands by `parseCommand`
 
-47. Tweak `ClangScanDeps.cpp` to pass options instead of passing args
+47. ~~Tweak `ClangScanDeps.cpp` to pass options instead of passing args~~
 
 48. Support ninja `dyndeps`
 
@@ -112,4 +112,6 @@
 50. Add basic C++ module test (after #48)
 
 51. Strip `ClangScanDeps.cpp` some more of unused stuff
+
+52. Add tests for the `-f` arg
 
