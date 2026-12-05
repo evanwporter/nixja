@@ -164,6 +164,10 @@
 											python3Packages.pytest
 
 											vhs
+
+											(writeShellScriptBin "nds" ''
+                          exec ${nix}/bin/nix derivation show "$@"
+                        '')
 										]
 										++ (with llvmPkgs; [
 												llvm
