@@ -59,4 +59,5 @@ Result<Command> parseCommand(
     const fs::path& build_root,
     const fs::path& build_relative,
     const std::string& source_store_path,
-    const nix::ref<nix::Store> store);
+    const nix::ref<nix::Store> store,
+    const std::unordered_set<std::string>& generated_inputs = {});

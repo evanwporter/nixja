@@ -123,6 +123,20 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 if (args.empty())
                     return Err("Compilation command is empty");
 
+                // Replace $NIX_BUILD_TOP in each command with the source_root
+                for (auto& arg : args) {
+                    std::string expanded(arg);
+                    for (const std::string variable : { "${NIX_BUILD_TOP}", "$NIX_BUILD_TOP/" }) {
+                        size_t pos = 0;
+                        while ((pos = expanded.find(variable, pos)) != std::string::npos) {
+                            const auto replacement = source_root.string() + (variable.back() == '/' ? "/" : "");
+                            expanded.replace(pos, variable.size(), replacement);
+                            pos += replacement.size();
+                        }
+                    }
+                    arg = saver.save(expanded).data();
+                }
+
                 // HACK: This is super hacky
                 // Ideally we set C_INCLUDE_PATH & CXX_INCLUDE_PATH in a wrapper script
                 // Clang's in-process driver does not run Nix compiler wrappers.
@@ -132,6 +146,12 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                     const fs::path wrapper = item.get<std::string>();
                     if (!fs::exists(wrapper / "bin" / compiler_name))
                         continue;
+                    // Clang's in-process driver otherwise searches host system
+                    // directories, even when the wrapped compiler is GCC.
+                    // Nix wrapper flags and the scanner wrapper provide the
+                    // intended system include paths explicitly.
+                    if (fs::exists(wrapper / "nix-support" / "cc-cflags"))
+                        args.push_back("-nostdlibinc");
                     for (const auto* name : { "cc-cflags", "libc-cflags", "libcxx-cxxflags" }) {
                         std::ifstream flags_file(wrapper / "nix-support" / name);
                         if (!flags_file)
