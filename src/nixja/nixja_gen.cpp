@@ -577,6 +577,7 @@ Result<ProcessedEdge> process_edge(
         if (producer && producer->is_phony())
             continue;
         const auto path = TRY(normalize_node_input(input, ctx));
+
         // CMake uses the build directory itself as an order-only marker
         // behind a phony edge. The task creates this directory directly.
         // If the input is `.` then we skip it. CMake does this for some reason.
@@ -585,12 +586,14 @@ Result<ProcessedEdge> process_edge(
         result.inputs.push_back(path);
         if (producer) {
             generated_paths.insert(path.generic_string());
+
             // Otherwise a previous build edge / derivation produced it, and so
             // we need to obtain the output path of the derivation.
             // In other words this is a output path of another edge and has not been built yet
             const auto destination = (ctx.build_relative / path).lexically_normal();
             result.generated_inputs.emplace_back(
                 fs::path(edge_map[producer->id_].output_path) / destination, destination);
+
             // A phony edge does not create its named output. Its result consists
             // of the real files produced by the edges behind the alias.
             if (edge->is_phony() && std::find(result.outputs.begin(), result.outputs.end(), path) == result.outputs.end())
@@ -662,7 +665,7 @@ Result<void> process_static_edge(
     task_spec.build_relative = build_relative;
     task_spec.command = processed.command.command;
 
-    /// Obtain working NIXJA_TASK_PATH
+    // HACK: Obtain working NIXJA_TASK_PATH
     const fs::path configured_task_path = NIXJA_TASK_PATH;
     const fs::path task_path = configured_task_path.is_absolute()
         ? configured_task_path
