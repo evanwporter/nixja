@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fmt/ranges.h>
 #include <regex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -683,6 +684,10 @@ Result<void> process_compilation_edge(
 
     std::vector<std::string> outputs;
     json store_inputs = json::array();
+
+    // TODO: don't use a set
+    std::set<std::pair<fs::path, fs::path>> staged_inputs;
+
     std::string linkPhase = fmt::format(
         "mkdir -p \"$NIX_BUILD_TOP\"; (cd {0}; "
         /// Visit every directory and creates the same directory tree
@@ -756,7 +761,13 @@ Result<void> process_compilation_edge(
 
             const auto destination = (build_relative / path).lexically_normal();
 
-            const auto reference = fs::path(edge_map[producer->id_].output_path) / (build_relative / path).lexically_normal();
+            const auto reference = fs::path(edge_map[producer->id_].output_path)
+                / (build_relative / path).lexically_normal();
+
+            // All scans in a batch share the same staging tree. Keep each
+            // compilation's Ninja inputs, but create identical links only once.
+            if (!staged_inputs.emplace(reference, destination).second)
+                continue;
 
             linkPhase += fmt::format(
                 // create all the directories up to destination path
@@ -803,6 +814,7 @@ Result<void> process_compilation_edge(
         .outputs = outputs,
         .inputSrcs = std::move(store_inputs),
     };
+
     auto complete_spec = spec;
     complete_spec.inputSrcs.push_back(fs::path(db_path).filename().string());
     TRY(create_derivation(edges.front(), complete_spec, true, source_store_path, store, edge_map, edges));
