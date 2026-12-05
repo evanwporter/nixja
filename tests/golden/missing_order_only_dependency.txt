@@ -1,7 +1,7 @@
 exit: 1
 stdout:
 stderr:
-[nixja] [debug] [nixja-gen] Generating derivation for target 'out.o'
+[nixja] [debug] [nixja-gen] Generating derivations for 1 requested targets
 [nixja] [debug] Loaded Ninja manifest with 1 edges
 [nixja] [debug] Deferring dynamic edge 0: out.o
 [nixja] [error] <SOURCE>/nixja/nixja.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: Cannot resolve input path '<WORK>/missing.hpp': No such file or directory

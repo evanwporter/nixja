@@ -27,28 +27,27 @@
 #include "nixja_gen.hpp"
 
 using json = nlohmann::json;
-namespace fs = expected_fs;
 
 // TODO: allow specifying a store that's not /nix/store
 // TODO: Test if I can run this in a standard nix derivation as if it was ninja or something
 // TODO: Add the -C arg like ninja -C build
-Result<void> nixja(const nix::ref<nix::Store> store, const std::vector<std::string>& targets, const fs::path& source_root, const fs::path& build_dir, const fs::path& ninja_file) {
-    const auto drv_path = TRY(nixja_gen(store, targets, source_root, build_dir, ninja_file));
+Result<void> nixja(const BuildContext& ctx) {
+    const auto drv_path = TRY(nixja_gen(ctx));
     try {
         // Building this one derivation causes Nix to resolve the generator's
         // dynamic output and build the derivation it emits.
-        auto results = store->buildPathsWithResults(
-            { nix::DerivedPath::parse(*store, drv_path + "^out") });
+        auto results = ctx.store->buildPathsWithResults(
+            { nix::DerivedPath::parse(*ctx.store, drv_path + "^out") });
 
         auto& result = results.at(0);
         result.tryThrowBuildError();
 
         const auto& output = result.tryGetSuccess()->builtOutputs.at("out").outPath;
-        auto* local_store = dynamic_cast<nix::LocalFSStore*>(store.get());
+        auto* local_store = dynamic_cast<nix::LocalFSStore*>(ctx.store.get());
         if (!local_store)
             return Err("Cannot create result link: store does not support local GC roots");
-        local_store->addPermRoot(output, source_root / "result");
-        const std::string output_path = store->printStorePath(output);
+        local_store->addPermRoot(output, ctx.source_root / "result");
+        const std::string output_path = ctx.store->printStorePath(output);
 
         fmt::println("{}", output_path);
     } catch (const nix::Error& error) {

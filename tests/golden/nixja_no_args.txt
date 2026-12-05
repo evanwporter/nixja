@@ -1,17 +1,5 @@
 exit: 1
 stdout:
 stderr:
-Exactly one target is required
-Usage: nixja [--help] [--version] [-C DIR] [-f FILE] [-t TOOL] [TARGET]...
-
-A Ninja compatible build system for Nix.
-
-Positional arguments:
-  TARGET         Build the specified target [nargs: 0 or more] 
-
-Optional arguments:
-  -h, --help     shows help message and exits 
-  -v, --version  prints version information and exits 
-  -C             Change to DIR before doing anything else [nargs=0..1] [default: "./."]
-  -f             specify input build file [default=build.ninja] [nargs=0..1] [default: "build.ninja"]
-  -t TOOL        Run a Ninja tool (restat, clean, cleandead, or compdb) 
+[nixja] [debug] [nixja-gen] Generating derivations for 0 requested targets
+[nixja] [error] <SOURCE>/nixja/nixja.cpp:<LINE>: loading '<WORK>/build.ninja': No such file or directory
