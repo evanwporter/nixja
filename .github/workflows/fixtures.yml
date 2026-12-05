@@ -144,9 +144,11 @@ jobs:
 
             - name: Generate build.ninja with Meson
               run: |
+                  # Record the wrapper's include paths in Ninja's commands for the scanner.
                   nix develop --impure --expr \
                     '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.nix.nix-cli' \
-                    --command meson setup build/nix-source/src/nix/build build/nix-source/src/nix \
+                    --command bash -c 'env -u NIX_CFLAGS_COMPILE CXXFLAGS="${NIX_CFLAGS_COMPILE:-} ${CXXFLAGS:-}" meson setup "$@"' _ \
+                    build/nix-source/src/nix/build build/nix-source/src/nix \
                     --buildtype=release -Dwrap_mode=nodownload
 
             - name: Compile and verify the Nix CLI with Nixja
