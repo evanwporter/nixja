@@ -97,6 +97,18 @@ def test_nixja_arguments(run_case, name, args):
     run_case(name, "nixja", args)
 
 
+@pytest.mark.parametrize("tool", ["restat", "clean", "cleandead", "compdb"])
+def test_nixja_tools_are_noops(bin_dir, tmp_path, tool):
+    result = subprocess.run(
+        [str(bin_dir / "nixja" / "nixja"), "-C", str(tmp_path), "-t", tool, "ignored"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    assert result.stdout == ""
+    assert result.stderr == ""
+
+
 @pytest.mark.parametrize(
     "name,manifest",
     [
