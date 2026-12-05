@@ -41,7 +41,7 @@ struct Dependencies {
     std::unordered_set<std::string> store;
 };
 
-/// Sort the list of dependencies (provided by `clang-scan-deps`) into ones local
+/// Split the list of dependencies (provided by `clang-scan-deps`) into local
 /// and store.
 Result<Dependencies> classify_dependencies(
     const std::vector<std::string>& dependencies,
