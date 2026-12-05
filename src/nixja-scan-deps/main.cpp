@@ -123,7 +123,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 if (args.empty())
                     return Err("Compilation command is empty");
 
-                // The scanner does not run a shell to expand staged project paths.
+                // Replace $NIX_BUILD_TOP in each command with the source_root
                 for (auto& arg : args) {
                     std::string expanded(arg);
                     for (const std::string variable : { "${NIX_BUILD_TOP}", "$NIX_BUILD_TOP/" }) {
