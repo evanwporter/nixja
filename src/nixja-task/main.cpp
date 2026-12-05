@@ -113,15 +113,6 @@ Result<void> fixupPhase(
             directories.insert(runtime_library.parent_path());
     }
 
-    std::string rpath;
-
-    for (const auto& directory : directories) {
-        if (!rpath.empty())
-            rpath += ":";
-
-        rpath += directory.string();
-    }
-
     for (const auto& output : outputs) {
         // Relocatable object files are ELF too, but patchelf cannot patch
         // them. Only linked executables and shared objects have an rpath.
