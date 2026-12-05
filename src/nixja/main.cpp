@@ -4,9 +4,13 @@
 #include <vector>
 
 #include <argparse/argparse.hpp>
+#include <nix/store/globals.hh>
+#include <nix/store/store-open.hh>
+#include <nix/util/logging.hh>
 
 #include "logging.hpp"
 #include "nixja.hpp"
+#include "nixja_gen.hpp"
 
 int main(int argc, char* argv[]) {
     init_logging("nixja", spdlog::level::debug);
@@ -29,7 +33,7 @@ int main(int argc, char* argv[]) {
         .metavar("FILE");
     program.add_argument("-t")
         .help("run a subtool (use '-t list' to list subtools)")
-        .choices("restat", "clean", "cleandead", "compdb", "list")
+        .choices("restat", "clean", "cleandead", "compdb", "list", "drv")
         .metavar("TOOL");
 
     try {
@@ -39,6 +43,7 @@ int main(int argc, char* argv[]) {
                 std::cout << R"(ninja subtools:
       clean  clean built files
      compdb  dump JSON compilation database to stdout
+        drv  print the generated derivation path
      restat  restats all outputs in the build log
   cleandead  clean built files that are no longer produced by the manifest
 )";
@@ -47,7 +52,8 @@ int main(int argc, char* argv[]) {
 
             if (*tool == "restat" || *tool == "clean" || *tool == "cleandead" || *tool == "compdb")
                 return 0;
-            return 1;
+            if (*tool != "drv")
+                return 1;
         }
     } catch (const std::exception& err) {
         std::cerr << err.what() << std::endl;
@@ -55,9 +61,40 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    // TODO: Support more targets
-    const auto& targets = program.get<std::vector<std::string>>("target");
-    const auto result = nixja(targets, program.get<std::string>("-C"), program.get<std::string>("-f"));
+    nix::logger->setPrintBuildLogs(true);
+    nix::experimentalFeatureSettings.experimentalFeatures.set(
+        "ca-derivations dynamic-derivations");
+    nix::initLibStore(true);
+    auto store = nix::openStore();
+
+    const auto run = [&]() -> Result<void> {
+        /// The directory where nixja is called from, and the directory that we
+        /// add to the store as `source`
+        const fs::path source_root = TRY_EC(fs::current_path());
+        const fs::path requested_dir = program.get<std::string>("-C");
+        /// The directory that becomes we run ninja commands from and is the absolute path of the build graph.
+        /// Also the directory where the `build.ninja` file is located.
+        const auto canonical_build_dir = fs::canonical(source_root / requested_dir);
+        if (!canonical_build_dir)
+            return Err("Invalid build directory specified with -C {}: {}",
+                requested_dir.string(), canonical_build_dir.error().message());
+        const fs::path build_dir = *canonical_build_dir;
+        /// The build directory relative to the source_root
+        const fs::path build_relative = build_dir.lexically_relative(source_root);
+        // Make sure that passed build_dir is inside the source_root
+        if (build_relative.empty() || build_relative.is_absolute() || *build_relative.begin() == "..")
+            return Err("Build directory must be inside the source root");
+
+        const auto drv_path = TRY(nixja_gen(store,
+            program.get<std::vector<std::string>>("target"), source_root, build_dir,
+            build_dir / program.get<std::string>("-f")));
+        if (program.present<std::string>("-t") == "drv") {
+            std::cout << drv_path << '\n';
+            return {};
+        }
+        return nixja(store, drv_path, source_root);
+    };
+    const auto result = run();
 
     if (!result.has_value()) {
         spdlog::error(result.error());
