@@ -85,14 +85,14 @@ int main(int argc, char* argv[]) {
         if (build_relative.empty() || build_relative.is_absolute() || *build_relative.begin() == "..")
             return Err("Build directory must be inside the source root");
 
-        const auto drv_path = TRY(nixja_gen(store,
-            program.get<std::vector<std::string>>("target"), source_root, build_dir,
-            build_dir / program.get<std::string>("-f")));
+        const auto& targets = program.get<std::vector<std::string>>("target");
+        const auto ninja_file = build_dir / program.get<std::string>("-f");
         if (program.present<std::string>("-t") == "drv") {
+            const auto drv_path = TRY(nixja_gen(store, targets, source_root, build_dir, ninja_file));
             std::cout << drv_path << '\n';
             return {};
         }
-        return nixja(store, drv_path, source_root);
+        return nixja(store, targets, source_root, build_dir, ninja_file);
     };
     const auto result = run();
 

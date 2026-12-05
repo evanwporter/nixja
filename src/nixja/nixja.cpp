@@ -32,7 +32,8 @@ namespace fs = expected_fs;
 // TODO: allow specifying a store that's not /nix/store
 // TODO: Test if I can run this in a standard nix derivation as if it was ninja or something
 // TODO: Add the -C arg like ninja -C build
-Result<void> nixja(const nix::ref<nix::Store> store, const std::string& drv_path, const fs::path& source_root) {
+Result<void> nixja(const nix::ref<nix::Store> store, const std::vector<std::string>& targets, const fs::path& source_root, const fs::path& build_dir, const fs::path& ninja_file) {
+    const auto drv_path = TRY(nixja_gen(store, targets, source_root, build_dir, ninja_file));
     try {
         // Building this one derivation causes Nix to resolve the generator's
         // dynamic output and build the derivation it emits.
