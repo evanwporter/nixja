@@ -19,6 +19,10 @@ Type "nixja -C build hello"
 Enter
 Sleep 5s
 
+Type "./result/build/hello"
+Enter
+Sleep 5s
+
 Type "nvim ./main.cpp"
 Enter
 Sleep 1s
@@ -43,5 +47,9 @@ Enter
 Sleep 1s
 
 Type "nixja -C build hello"
+Enter
+Sleep 5s
+
+Type "./result/build/hello"
 Enter
 Sleep 5s

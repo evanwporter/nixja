@@ -6,6 +6,8 @@ Drop in (not really) replacement for ninja in 1.7k LOC.
 
 But the hope is to maintain first class support for Ninja files generated with Meson and CMake while also being very simple and maintainable.
 
+![](./demo.gif)
+
 </div>
 
 <!-- ## Use Cases -->
