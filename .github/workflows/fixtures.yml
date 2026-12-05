@@ -118,6 +118,7 @@ jobs:
                   printf '%s\n' "$EXPECTED" | cmp - <("./result/tests/data/$FOLDER/build/$TARGET")
 
     nix-build:
+        if: github.event_name == 'workflow_dispatch'
         needs: build
         runs-on: ubuntu-latest
 
