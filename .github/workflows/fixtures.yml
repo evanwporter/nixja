@@ -14,15 +14,15 @@ jobs:
         steps:
             - uses: actions/checkout@v6
 
-            - uses: cachix/install-nix-action@v31
+            - uses: nixbuild/nix-quick-install-action@v35
               with:
-                  extra_nix_config: |
+                  nix_conf: |
                       extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
 
             - uses: nix-community/cache-nix-action@v6
               with:
-                  primary-key: nixja-${{ runner.os }}-${{ github.sha }}
-                  restore-prefixes-first-match: nixja-${{ runner.os }}-
+                  primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
+                  restore-prefixes-first-match: nixja-single-user-${{ runner.os }}-
 
             - name: Build Nixja
               run: |
@@ -83,15 +83,16 @@ jobs:
         steps:
             - uses: actions/checkout@v6
 
-            - uses: cachix/install-nix-action@v31
+            - uses: nixbuild/nix-quick-install-action@v35
               with:
-                  extra_nix_config: |
+                  nix_conf: |
                       extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
 
             - uses: nix-community/cache-nix-action@v6
               with:
-                  primary-key: nixja-${{ runner.os }}-${{ github.sha }}
+                  primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
                   save: false
+                  fail-on: primary-key.not-restored
 
             - name: Generate build.ninja with Meson
               if: matrix.build_system == 'meson'
@@ -130,15 +131,16 @@ jobs:
                   ref: 2.35.6
                   path: build/nix-source
 
-            - uses: cachix/install-nix-action@v31
+            - uses: nixbuild/nix-quick-install-action@v35
               with:
-                  extra_nix_config: |
+                  nix_conf: |
                       extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
 
             - uses: nix-community/cache-nix-action@v6
               with:
-                  primary-key: nixja-${{ runner.os }}-${{ github.sha }}
+                  primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
                   save: false
+                  fail-on: primary-key.not-restored
 
             - name: Generate build.ninja with Meson
               run: |
@@ -167,15 +169,16 @@ jobs:
                   ref: llvmorg-22.1.8
                   path: build/llvm-source
 
-            - uses: cachix/install-nix-action@v31
+            - uses: nixbuild/nix-quick-install-action@v35
               with:
-                  extra_nix_config: |
+                  nix_conf: |
                       extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
 
             - uses: nix-community/cache-nix-action@v6
               with:
-                  primary-key: nixja-${{ runner.os }}-${{ github.sha }}
+                  primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
                   save: false
+                  fail-on: primary-key.not-restored
 
             - name: Configure LLVM, Clang and Clang tools
               shell: bash
@@ -203,15 +206,16 @@ jobs:
         steps:
             - uses: actions/checkout@v6
 
-            - uses: cachix/install-nix-action@v31
+            - uses: nixbuild/nix-quick-install-action@v35
               with:
-                  extra_nix_config: |
+                  nix_conf: |
                       extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
 
-            - uses: nix-community/cache-nix-action@v7
+            - uses: nix-community/cache-nix-action@v6
               with:
-                  primary-key: nixja-${{ runner.os }}-${{ github.sha }}
+                  primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
                   save: false
+                  fail-on: primary-key.not-restored
 
             - name: Generate build.ninja
               run: |

@@ -792,9 +792,9 @@ Result<void> process_compilation_edge(
 
             linkPhase += fmt::format(
                 // create all the directories up to destination path
-                "mkdir -p \"$NIX_BUILD_TOP/{}\"; "
+                "mkdir -p \"$NIX_BUILD_TOP/{}\"\n"
                 // -sfn ensures that ln doesn't fail if the destination already exists
-                "ln -sfn \"{}\" \"$NIX_BUILD_TOP/{}\"; ",
+                "ln -sfn \"{}\" \"$NIX_BUILD_TOP/{}\"\n",
                 destination.parent_path().string(),
                 reference.string(),
                 destination.string());

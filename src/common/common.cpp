@@ -88,6 +88,9 @@ Result<nix::Derivation> buildDerivation(
     env["name"] = derivation_name;
     env["PATH"] = spec.path.empty() ? core_path : core_path + ":" + spec.path;
     env["linkPhase"] = spec.linkPhase;
+    // Link phases can exceed the operating system's per-environment-variable
+    // limit for large scan batches. Nix writes this value to a builder file.
+    env["passAsFile"] = "linkPhase";
     env["buildPhase"] = spec.buildPhase;
     env["installPhase"] = spec.installPhase;
     env["outputs"] = fmt::format("{}", fmt::join(spec.outputs, " "));
@@ -133,7 +136,7 @@ Result<nix::Derivation> buildDerivation(
         {
             "args",
             // TODO: Only append the phase var if its not empty
-            json::array({ "-e", "-c", "eval \"$linkPhase\"; eval \"$buildPhase\"; eval \"$installPhase\"" }),
+            json::array({ "-e", "-c", "source \"$linkPhasePath\"; eval \"$buildPhase\"; eval \"$installPhase\"" }),
         },
         { "env", env },
         { "inputs", {
