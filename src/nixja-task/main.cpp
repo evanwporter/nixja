@@ -233,14 +233,6 @@ int main(int argc, char* argv[]) {
 
     std::vector<std::string>* current_list = nullptr;
 
-    /// nixja-scan-deps starts in the reconstructed project source tree.
-    const auto source_root_result = fs::current_path();
-    if (!source_root_result) {
-        std::cerr << "Could not get current directory: " << source_root_result.error().message() << '\n';
-        return 1;
-    }
-    const fs::path source_root = *source_root_result;
-
     /// The Ninja working directory relative to project_root.
     fs::path build_relative = ".";
     bool phony = false;
