@@ -82,14 +82,7 @@ struct Derivation {
     /// Absolute store path, used when rendering Nix expressions.
     std::string derivation_store_path;
 
-    /// If `generates_drv` is true then this is not empty
-    /// The output of this creats the output path.
-    /// This comes from derivation_path
-    /// TODO: currently unused
-    std::string generated_path;
-
-    /// If `generates_drv` is true then this comes from the output of
-    /// generated_path. Otherwise this comes from the output of derivation_path.
+    /// Output path, including the downstream placeholder for dynamic derivations.
     std::string output_path;
 };
 
@@ -287,7 +280,6 @@ void collect_commands(const TSNode node, const std::string_view source, std::vec
 Result<Command> parseCommand(
     const std::string& command,
     const BuildContext& ctx,
-    const std::string& source_store_path,
     const std::unordered_set<std::string>& generated_inputs) {
     TSParser* parser = ts_parser_new();
 
@@ -553,7 +545,6 @@ Result<void> create_derivation(
             .output_name = name,
             .derivation_path = std::string(drv_path.to_string()),
             .derivation_store_path = store->printStorePath(drv_path),
-            .generated_path = generates_drv ? ca_output.render() : "",
             .output_path = output_path,
         };
     }
@@ -657,7 +648,7 @@ Result<void> process_static_edge(
 
     task_spec.build_relative = build_relative;
     const auto parsed = TRY(parseCommand(
-        edge->EvaluateCommand(), ctx, source_store_path, generated_inputs));
+        edge->EvaluateCommand(), ctx, generated_inputs));
     task_spec.command = parsed.command;
 
     /// Obtain working NIXJA_TASK_PATH
@@ -770,7 +761,7 @@ Result<void> process_compilation_edge(
             edge_outputs.push_back(path.generic_string());
         }
 
-        auto parsed = TRY(parseCommand(edge->EvaluateCommand(), ctx, source_store_path));
+        auto parsed = TRY(parseCommand(edge->EvaluateCommand(), ctx));
         for (const auto& path : parsed.inputSrcs) {
             if (store->isInStore(path)) {
                 const auto [store_path, _] = store->toStorePath(path);

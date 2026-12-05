@@ -58,5 +58,4 @@ void collect_commands(const TSNode node, const std::string_view source, std::vec
 Result<Command> parseCommand(
     const std::string& command,
     const BuildContext& ctx,
-    const std::string& source_store_path,
     const std::unordered_set<std::string>& generated_inputs = {});

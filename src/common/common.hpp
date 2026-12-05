@@ -126,9 +126,6 @@ struct TaskSpec {
 
     std::vector<std::filesystem::path> outputs;
 
-    /// The source_root directory in the nix store.
-    std::optional<std::filesystem::path> source_store_path;
-
     /// The relative build directory which command is run from
     std::filesystem::path build_relative = ".";
 
