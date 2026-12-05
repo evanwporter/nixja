@@ -14,6 +14,8 @@
 #include "nixja.hpp"
 #include "nixja_gen.hpp"
 
+namespace fs = expected_fs;
+
 static std::unique_ptr<argparse::ArgumentParser> make_parser() {
     // TODO: To replicate NINJA we should copy the cmd line format from libninja
     // Meson checks the Ninja version before accepting NINJA=nixja.
