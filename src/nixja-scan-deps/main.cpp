@@ -201,9 +201,6 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
         for (const auto& [entry, scan_result] :
              std::views::zip(database, scan_results)) {
 
-            if (build_relative.empty() || build_relative.is_absolute() || *build_relative.begin() == "..")
-                return Err("Compilation directory is outside the source tree");
-
             const std::string target = entry.at("output").get<std::string>();
 
             if (scan_result.output != target)

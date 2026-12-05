@@ -61,6 +61,7 @@ Result<void> linkPhase(const std::vector<StoreFile>& inputs, const fs::path& nix
     return { };
 }
 
+// NOTE: inputs is currently unused
 Result<void> buildPhase(const std::vector<StoreFile>& inputs, const std::vector<fs::path> outputs, const fs::path& nix_build_top, const fs::path& build_relative, const std::string& command) {
     // cd into the build directory
     TRY_EC(fs::current_path(nix_build_top / build_relative));
@@ -111,15 +112,6 @@ Result<void> fixupPhase(
         const fs::path runtime_library(path);
         if (runtime_library.is_absolute() && fs::exists(runtime_library))
             directories.insert(runtime_library.parent_path());
-    }
-
-    std::string rpath;
-
-    for (const auto& directory : directories) {
-        if (!rpath.empty())
-            rpath += ":";
-
-        rpath += directory.string();
     }
 
     for (const auto& output : outputs) {
@@ -241,14 +233,6 @@ int main(int argc, char* argv[]) {
     std::vector<std::string> outputs;
 
     std::vector<std::string>* current_list = nullptr;
-
-    /// nixja-scan-deps starts in the reconstructed project source tree.
-    const auto source_root_result = fs::current_path();
-    if (!source_root_result) {
-        std::cerr << "Could not get current directory: " << source_root_result.error().message() << '\n';
-        return 1;
-    }
-    const fs::path source_root = *source_root_result;
 
     /// The Ninja working directory relative to project_root.
     fs::path build_relative = ".";
