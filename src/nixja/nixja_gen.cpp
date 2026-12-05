@@ -222,6 +222,8 @@ bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char
     // argv[0]; do not mistake arbitrary programs that take source paths for
     // compiler invocations.
     const std::string executable = fs::path(args.front()).filename().string();
+
+    /// TODO: Regex is a bad way of doing it
     static const std::regex compiler_name(
         R"((?:.+-)?(?:clang(?:\+\+)?|gcc|g\+\+|cc|c\+\+)(?:-[0-9]+(?:\.[0-9]+)*)?)");
     if (!std::regex_match(executable, compiler_name))
