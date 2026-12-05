@@ -61,6 +61,7 @@ Result<void> linkPhase(const std::vector<StoreFile>& inputs, const fs::path& nix
     return { };
 }
 
+// NOTE: inputs is currently unused
 Result<void> buildPhase(const std::vector<StoreFile>& inputs, const std::vector<fs::path> outputs, const fs::path& nix_build_top, const fs::path& build_relative, const std::string& command) {
     // cd into the build directory
     TRY_EC(fs::current_path(nix_build_top / build_relative));
