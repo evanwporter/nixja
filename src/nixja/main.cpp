@@ -55,7 +55,9 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    const auto result = nixja(program.get<std::vector<std::string>>("target").front(), program.get<std::string>("-C"), program.get<std::string>("-f"));
+    // TODO: Support more targets
+    const auto& targets = program.get<std::vector<std::string>>("target");
+    const auto result = nixja(targets, program.get<std::string>("-C"), program.get<std::string>("-f"));
 
     if (!result.has_value()) {
         spdlog::error(result.error());

@@ -32,7 +32,7 @@ namespace fs = expected_fs;
 // TODO: allow specifying a store that's not /nix/store
 // TODO: Test if I can run this in a standard nix derivation as if it was ninja or something
 // TODO: Add the -C arg like ninja -C build
-Result<void> nixja(const std::string& target, const fs::path& requested_dir, const fs::path& ninja_file) {
+Result<void> nixja(const std::vector<std::string>& targets, const fs::path& requested_dir, const fs::path& ninja_file) {
     /// The directory where nixja is called from, and the directory that we
     /// add to the store as `source`
     const fs::path source_root = TRY_EC(fs::current_path());
@@ -63,7 +63,7 @@ Result<void> nixja(const std::string& target, const fs::path& requested_dir, con
 
     const auto drv_path = TRY(nixja_gen(
         store,
-        target,
+        targets,
         source_root,
         build_dir,
         build_dir / ninja_file));
