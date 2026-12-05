@@ -155,7 +155,8 @@ void rewrite_project_paths(std::string& command, const fs::path& source_root, co
     char quote = 0;
     for (size_t i = 0; i < command.size();) {
         if (command.compare(i, prefix.size(), prefix) == 0) {
-            rewritten += quote == '\'' ? "'\"$NIX_BUILD_TOP/\"'" : quote == '"' ? "${NIX_BUILD_TOP}/" : "\"$NIX_BUILD_TOP/\"";
+            rewritten += quote == '\'' ? "'\"$NIX_BUILD_TOP/\"'" : quote == '"' ? "${NIX_BUILD_TOP}/"
+                                                                                : "\"$NIX_BUILD_TOP/\"";
             i += prefix.size();
         } else {
             const char c = command[i++];
@@ -365,8 +366,7 @@ Result<Command> parseCommand(
                     for (const char c : relative)
                         quoted += c == '\'' ? "'\\''" : std::string(1, c);
                     quoted += "'";
-                    edits.push_back({ invocation.program_offset, invocation.program_offset,
-                        "mkdir -p -- " + quoted + " && " });
+                    edits.push_back({ invocation.program_offset, invocation.program_offset, "mkdir -p -- " + quoted + " && " });
                 }
             }
             continue;
@@ -383,26 +383,34 @@ Result<Command> parseCommand(
 
         result.inputSrcs.insert(paths.begin(), paths.end());
 
+        // Check if programPath is something like ./generated_path or /project/thing/generator.
+        // A command like gcc or clang will skip this.
         if (programPath.is_absolute() || programPath.has_parent_path()) {
             const auto path = TRY(normalize_path(programPath, source_root, build_root, store));
+
+            // Check if this program is a ninja generated input (ie: its created by another command)
             if (generated_inputs.contains(path.generic_string())) {
+
+                // We use validate output path because the path may not exist yet.
                 TRY(validate_output_path(path, source_root, build_root, store));
+
+                // If its an absolute path then it'll look like /home/evan/project/generator.sh.
+                // So we need convert it too $NIX_BUILD_TOP/project/generator.sh
                 if (programPath.is_absolute()) {
                     std::string quoted_path = "\"$NIX_BUILD_TOP/\"'";
                     for (const char c : (build_relative / path).lexically_normal().generic_string())
                         quoted_path += c == '\'' ? "'\\''" : std::string(1, c);
                     quoted_path += "'";
-                    edits.push_back({ invocation.program_offset,
-                        invocation.program_offset + static_cast<uint32_t>(invocation.program.size()),
-                        quoted_path });
+                    edits.push_back({ invocation.program_offset, invocation.program_offset + static_cast<uint32_t>(invocation.program.size()), quoted_path });
                 }
                 continue;
             }
-        }
 
-        if (programPath.is_absolute()) {
-            const auto path = TRY(normalize_path(programPath, source_root, build_root, store));
             TRY(validate_input_path(path, source_root, build_root, store));
+
+            // Relative executables are already included in the source tree.
+            if (!programPath.is_absolute())
+                continue;
 
             // Absolute executable already in the Nix store.
             if (path.is_absolute()) {
@@ -430,15 +438,6 @@ Result<Command> parseCommand(
 
                 result.inputSrcs.insert(store_path);
             }
-
-        } else if (programPath.has_parent_path()) {
-
-            // Relative executable, e.g. ./scripts/generate.
-            const auto path = TRY(normalize_path(programPath, source_root, build_root, store));
-            TRY(validate_input_path(path, source_root, build_root, store));
-
-            // Relative executable is already included in
-            // the source tree.
 
         } else {
 
