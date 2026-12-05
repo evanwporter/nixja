@@ -1161,13 +1161,9 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
     std::string install = "mkdir -p \"$out\"\n";
 
     for (const Node* node : targets) {
-        const std::string target = node->path();
+        // TODO: Do I Need to check that node is not null?
 
-        if (node == nullptr) {
-            // No such target in the loaded build graph.
-            // TODO: error
-            return Err("");
-        }
+        const std::string target = node->path();
 
         const Edge* target_edge = node->in_edge();
 
