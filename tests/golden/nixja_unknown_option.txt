@@ -14,4 +14,4 @@ Optional arguments:
   -v, --version  prints version information and exits 
   -C             Change to DIR before doing anything else [nargs=0..1] [default: "./."]
   -f             specify input build file [default=build.ninja] [nargs=0..1] [default: "build.ninja"]
-  -t TOOL        Run a Ninja tool (restat, clean, cleandead, or compdb) 
+  -t TOOL        run a subtool (use '-t list' to list subtools) 

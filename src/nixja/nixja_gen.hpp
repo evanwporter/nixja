@@ -9,6 +9,7 @@
 
 #include <expected_fs.hpp>
 
+#include "build_context.hpp"
 #include "common.hpp"
 
 namespace fs = expected_fs;
@@ -43,7 +44,7 @@ bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char
  * @param ninja_file The build.ninja file relative to the build_dir.
  * @return The Nix store path of the generated derivation
  */
-Result<std::string> nixja_gen(const nix::ref<nix::Store> store, const std::vector<std::string>& targets, const fs::path& source_root, const fs::path& build_root, const fs::path& ninja_file);
+Result<std::string> nixja_gen(const BuildContext& ctx);
 
 void collect_commands(const TSNode node, const std::string_view source, std::vector<CommandInvocation>& commands);
 
@@ -56,9 +57,6 @@ void collect_commands(const TSNode node, const std::string_view source, std::vec
 /// TODO: Rework to flow better & DRY
 Result<Command> parseCommand(
     const std::string& command,
-    const fs::path& source_root,
-    const fs::path& build_root,
-    const fs::path& build_relative,
+    const BuildContext& ctx,
     const std::string& source_store_path,
-    const nix::ref<nix::Store> store,
     const std::unordered_set<std::string>& generated_inputs = {});

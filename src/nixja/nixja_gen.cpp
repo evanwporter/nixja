@@ -124,9 +124,10 @@ void apply_edits(
 // Produced inputs may not exist until their producing edge has run.
 Result<fs::path> normalize_node_input(
     const Node* node,
-    const fs::path& source_root,
-    const fs::path& build_root,
-    const nix::ref<nix::Store>& store) {
+    const BuildContext& ctx) {
+    const auto& store = ctx.store;
+    const auto& source_root = ctx.source_root;
+    const auto& build_root = ctx.build_root;
     const auto path = TRY(normalize_path(node->path(), source_root, build_root, store));
 
     // If the node is an output of a edge
@@ -285,13 +286,9 @@ void collect_commands(const TSNode node, const std::string_view source, std::vec
 /// TODO: Rework to flow better & DRY
 Result<Command> parseCommand(
     const std::string& command,
-    const fs::path& source_root,
-    const fs::path& build_root,
-    const fs::path& build_relative,
+    const BuildContext& ctx,
     const std::string& source_store_path,
-    const nix::ref<nix::Store> store,
     const std::unordered_set<std::string>& generated_inputs) {
-
     TSParser* parser = ts_parser_new();
 
     if (!parser)
@@ -348,9 +345,9 @@ Result<Command> parseCommand(
             llvm::cl::TokenizeGNUCommandLine(invocation.command, saver, args);
             if (args.size() == 2) {
                 const fs::path directory(args[1]);
-                if (directory.is_absolute() && is_within(directory.lexically_normal(), build_root)
+                if (directory.is_absolute() && is_within(directory.lexically_normal(), ctx.build_root)
                     && fs::is_directory(directory)) {
-                    const auto relative = directory.lexically_normal().lexically_relative(source_root).generic_string();
+                    const auto relative = directory.lexically_normal().lexically_relative(ctx.source_root).generic_string();
                     std::string quoted = "\"$NIX_BUILD_TOP/\"'";
                     for (const char c : relative)
                         quoted += c == '\'' ? "'\\''" : std::string(1, c);
@@ -375,19 +372,19 @@ Result<Command> parseCommand(
         // Check if programPath is something like ./generated_path or /project/thing/generator.
         // A command like gcc or clang will skip this.
         if (programPath.is_absolute() || programPath.has_parent_path()) {
-            const auto path = TRY(normalize_path(programPath, source_root, build_root, store));
+            const auto path = TRY(normalize_path(programPath, ctx.source_root, ctx.build_root, ctx.store));
 
             // Check if this program is a ninja generated input (ie: its created by another command)
             if (generated_inputs.contains(path.generic_string())) {
 
                 // We use validate output path because the path may not exist yet.
-                TRY(validate_output_path(path, source_root, build_root, store));
+                TRY(validate_output_path(path, ctx.source_root, ctx.build_root, ctx.store));
 
                 // If its an absolute path then it'll look like /home/evan/project/generator.sh.
                 // So we need convert it too $NIX_BUILD_TOP/project/generator.sh
                 if (programPath.is_absolute()) {
                     std::string quoted_path = "\"$NIX_BUILD_TOP/\"'";
-                    for (const char c : (build_relative / path).lexically_normal().generic_string())
+                    for (const char c : (ctx.build_relative / path).lexically_normal().generic_string())
                         quoted_path += c == '\'' ? "'\\''" : std::string(1, c);
                     quoted_path += "'";
                     edits.push_back({ invocation.program_offset, invocation.program_offset + static_cast<uint32_t>(invocation.program.size()), quoted_path });
@@ -395,7 +392,7 @@ Result<Command> parseCommand(
                 continue;
             }
 
-            TRY(validate_input_path(path, source_root, build_root, store));
+            TRY(validate_input_path(path, ctx.source_root, ctx.build_root, ctx.store));
 
             // Relative executables are already included in the source tree.
             if (!programPath.is_absolute())
@@ -403,10 +400,10 @@ Result<Command> parseCommand(
 
             // Absolute executable already in the Nix store.
             if (path.is_absolute()) {
-                const auto [storePath, _] = store->toStorePath(path.string());
+                const auto [storePath, _] = ctx.store->toStorePath(path.string());
 
                 result.inputSrcs.insert(
-                    store->printStorePath(storePath));
+                    ctx.store->printStorePath(storePath));
             }
 
             else {
@@ -414,7 +411,7 @@ Result<Command> parseCommand(
                 // Absolute executable is not in the nix store, but located at a path under source_root.
                 // We need to add it to the nix store.
 
-                const auto imported = TRY(add_input_to_store(path, store, source_root, build_root));
+                const auto imported = TRY(add_input_to_store(path, ctx.store, ctx.source_root, ctx.build_root));
                 const std::string store_path = imported.source_store_path.string();
 
                 // We need to replace the program relative path with its path in the nix store.
@@ -431,18 +428,18 @@ Result<Command> parseCommand(
         } else {
 
             // Bare executable name, e.g. clang++, gcc, python3
-            const fs::path path = TRY(parse_which(program, store));
+            const fs::path path = TRY(parse_which(program, ctx.store));
 
-            const auto [storePath, subPath] = store->toStorePath(path.string());
+            const auto [storePath, subPath] = ctx.store->toStorePath(path.string());
 
             result.inputSrcs.insert(
-                store->printStorePath(storePath));
+                ctx.store->printStorePath(storePath));
         }
     }
 
     // Apply replacements
     apply_edits(result.command, edits);
-    rewrite_project_paths(result.command, source_root);
+    rewrite_project_paths(result.command, ctx.source_root);
 
     return result;
 }
@@ -567,12 +564,13 @@ Result<void> create_derivation(
 /// A static edge is one where all dependencies are known prior to build time
 Result<void> process_static_edge(
     const Edge* edge,
-    const fs::path& source_root,
+    const BuildContext& ctx,
     const std::string& source_store_path,
-    const fs::path& build_root,
-    const fs::path& build_relative,
-    const nix::ref<nix::Store> store,
     std::vector<Derivation>& edge_map) {
+    const auto& store = ctx.store;
+    const auto& source_root = ctx.source_root;
+    const auto& build_root = ctx.build_root;
+    const auto& build_relative = ctx.build_relative;
     // processing a edge means creating a drv file for it
 
     // Determine derivation name.
@@ -603,7 +601,7 @@ Result<void> process_static_edge(
         if (producer && producer->is_phony())
             continue;
 
-        const auto path = TRY(normalize_node_input(input, source_root, build_root, store));
+        const auto path = TRY(normalize_node_input(input, ctx));
         if (producer)
             generated_inputs.insert(path.generic_string());
 
@@ -659,7 +657,7 @@ Result<void> process_static_edge(
 
     task_spec.build_relative = build_relative;
     const auto parsed = TRY(parseCommand(
-        edge->EvaluateCommand(), source_root, build_root, build_relative, source_store_path, store, generated_inputs));
+        edge->EvaluateCommand(), ctx, source_store_path, generated_inputs));
     task_spec.command = parsed.command;
 
     /// Obtain working NIXJA_TASK_PATH
@@ -718,15 +716,15 @@ Result<void> process_static_edge(
 /// must be discovered.
 /// A compilation edge is a subset of the dynamic edges. I'm using it to refer to the
 /// edges that use have a compile command.
-/// TODO: get rid of build_root or build_relative
 Result<void> process_compilation_edge(
     const std::vector<const Edge*>& edges,
-    const fs::path& source_root,
+    const BuildContext& ctx,
     const std::string& source_store_path,
-    const fs::path& build_root,
-    const fs::path& build_relative,
-    const nix::ref<nix::Store> store,
     std::vector<Derivation>& edge_map) {
+    const auto& store = ctx.store;
+    const auto& source_root = ctx.source_root;
+    const auto& build_root = ctx.build_root;
+    const auto& build_relative = ctx.build_relative;
 
     /// Compilation database
     /// This is added to the store, and then passed to nixja-scan-deps as a arg.
@@ -772,7 +770,7 @@ Result<void> process_compilation_edge(
             edge_outputs.push_back(path.generic_string());
         }
 
-        auto parsed = TRY(parseCommand(edge->EvaluateCommand(), source_root, build_root, build_relative, source_store_path, store));
+        auto parsed = TRY(parseCommand(edge->EvaluateCommand(), ctx, source_store_path));
         for (const auto& path : parsed.inputSrcs) {
             if (store->isInStore(path)) {
                 const auto [store_path, _] = store->toStorePath(path);
@@ -794,7 +792,7 @@ Result<void> process_compilation_edge(
             if (producer && producer->is_phony())
                 continue;
 
-            const auto path = TRY(normalize_node_input(input, source_root, build_root, store));
+            const auto path = TRY(normalize_node_input(input, ctx));
 
             // If the input is `.` then we skip it. CMake does this for some reason.
             if (path == ".")
@@ -876,12 +874,13 @@ Result<void> process_compilation_edge(
 Result<void> process_dyndep_edge(
     const Edge* dyndep_edge,
     const std::vector<const Edge*>& edges,
-    const fs::path& source_root,
+    const BuildContext& ctx,
     const std::string& source_store_path,
-    const fs::path& build_root,
-    const fs::path& build_relative,
-    const nix::ref<nix::Store> store,
     std::vector<Derivation>& edge_map) {
+    const auto& store = ctx.store;
+    const auto& source_root = ctx.source_root;
+    const auto& build_root = ctx.build_root;
+    const auto& build_relative = ctx.build_relative;
 
     const auto serialize_edge = [&](const Edge* edge) -> Result<json> {
         json inputs = json::array();
@@ -890,7 +889,7 @@ Result<void> process_dyndep_edge(
         for (const Node* input : edge->inputs_) {
             const Edge* producer = input->in_edge();
 
-            const auto path = TRY(normalize_node_input(input, source_root, build_root, store));
+            const auto path = TRY(normalize_node_input(input, ctx));
 
             const auto destination = (build_relative / path).lexically_normal();
 
@@ -953,11 +952,10 @@ Result<void> process_dyndep_edge(
 Result<void> topo_process(
     const std::vector<const Node*>& targets,
     const State& state,
-    const nix::ref<nix::Store> store,
-    std::vector<Derivation>& edge_map,
-    const fs::path& source_root,
-    const fs::path& build_root,
-    const fs::path& build_relative) {
+    const BuildContext& ctx,
+    std::vector<Derivation>& edge_map) {
+    const auto& store = ctx.store;
+    const auto& source_root = ctx.source_root;
     /// The number of unprocessed dependencies for a give edge
     std::vector<size_t> indegree(state.edges_.size());
 
@@ -1114,11 +1112,8 @@ Result<void> topo_process(
 
             TRY(process_static_edge(
                 edge,
-                source_root,
+                ctx,
                 source_store_path,
-                build_root,
-                build_relative,
-                store,
                 edge_map));
 
             ++processed;
@@ -1131,11 +1126,8 @@ Result<void> topo_process(
         // Process every currently available dynamic edge as a batch.
         TRY(process_compilation_edge(
             dynamic_edges,
-            source_root,
+            ctx,
             source_store_path,
-            build_root,
-            build_relative,
-            store,
             edge_map));
 
         processed += dynamic_edges.size();
@@ -1151,12 +1143,12 @@ Result<void> topo_process(
     return { };
 }
 
-Result<std::string> nixja_gen(
-    const nix::ref<nix::Store> store,
-    const std::vector<std::string>& requested_targets,
-    const fs::path& source_root,
-    const fs::path& build_root,
-    const fs::path& ninja_file) {
+Result<std::string> nixja_gen(const BuildContext& ctx) {
+    const auto& store = ctx.store;
+    const auto& requested_targets = ctx.targets;
+    const auto& source_root = ctx.source_root;
+    const auto& build_root = ctx.build_root;
+    const auto& ninja_file = ctx.ninja_file;
 
     spdlog::debug("[nixja-gen] Generating derivations for {} requested targets", requested_targets.size());
 
@@ -1199,11 +1191,8 @@ Result<std::string> nixja_gen(
     TRY(topo_process(
         targets,
         state,
-        store,
-        edge_map,
-        source_root,
-        build_root,
-        build_root.lexically_relative(source_root)));
+        ctx,
+        edge_map));
 
     json finalInputDrvs = json::object();
     std::string install = "mkdir -p \"$out\"\n";

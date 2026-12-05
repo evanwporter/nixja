@@ -1,7 +1,7 @@
 exit: 1
 stdout:
 stderr:
-[nixja] [debug] [nixja-gen] Generating derivation for target 'out'
+[nixja] [debug] [nixja-gen] Generating derivations for 1 requested targets
 ninja: warning: phony target 'out' names itself as an input; ignoring [-w phonycycle=warn]
 [nixja] [debug] Loaded Ninja manifest with 1 edges
 [nixja] [debug] Phony edge in closure: 0 (out)

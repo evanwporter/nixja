@@ -1,7 +1,7 @@
 exit: 1
 stdout:
 stderr:
-[nixja] [debug] [nixja-gen] Generating derivation for target 'out'
+[nixja] [debug] [nixja-gen] Generating derivations for 1 requested targets
 [nixja] [debug] Loaded Ninja manifest with 2 edges
 [nixja] [debug] Processing static edge 1: out
 [nixja] [error] <SOURCE>/nixja/nixja.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: <SOURCE>/nixja/nixja_gen.cpp:<LINE>: Cannot resolve input path '<WORK>/missing.txt': No such file or directory

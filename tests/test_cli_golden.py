@@ -109,6 +109,47 @@ def test_nixja_tools_are_noops(bin_dir, tmp_path, tool):
     assert result.stderr == ""
 
 
+def test_compatibility_tool_does_not_require_build_directory(bin_dir, tmp_path):
+    result = subprocess.run(
+        [str(bin_dir / "nixja" / "nixja"), "-C", "missing", "-t", "clean"],
+        cwd=tmp_path, capture_output=True, text=True,
+    )
+    assert result.returncode == 0
+
+
+def test_build_directory_must_be_a_directory(bin_dir, tmp_path):
+    (tmp_path / "file").write_text("")
+    result = subprocess.run(
+        [str(bin_dir / "nixja" / "nixja"), "-C", "file", "-t", "drv"],
+        cwd=tmp_path, capture_output=True, text=True,
+    )
+    assert result.returncode == 1
+    assert "not a directory" in result.stderr
+
+
+def test_build_directory_must_be_within_source_root(bin_dir, tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    result = subprocess.run(
+        [str(bin_dir / "nixja" / "nixja"), "-C", "..", "-t", "drv"],
+        cwd=source, capture_output=True, text=True,
+    )
+    assert result.returncode == 1
+    assert "Build directory must be inside the source root" in result.stderr
+
+
+def test_build_directory_symlink_must_stay_inside_source_root(bin_dir, tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "outside").symlink_to(tmp_path, target_is_directory=True)
+    result = subprocess.run(
+        [str(bin_dir / "nixja" / "nixja"), "-C", "outside", "-t", "drv"],
+        cwd=source, capture_output=True, text=True,
+    )
+    assert result.returncode == 1
+    assert "Build directory must be inside the source root" in result.stderr
+
+
 @pytest.mark.parametrize(
     "name,manifest",
     [
