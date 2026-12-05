@@ -12,8 +12,6 @@
 #include "build_context.hpp"
 #include "common.hpp"
 
-namespace fs = expected_fs;
-
 struct Command {
     /// The command to run
     std::string command;
@@ -58,4 +56,4 @@ void collect_commands(const TSNode node, const std::string_view source, std::vec
 Result<Command> parseCommand(
     const std::string& command,
     const BuildContext& ctx,
-    const std::unordered_set<std::string>& generated_inputs = {});
+    const std::unordered_set<std::string>& generated_inputs = { });
