@@ -1207,6 +1207,7 @@ Result<std::string> nixja_gen(
 
     json finalInputDrvs = json::object();
     std::string install = "mkdir -p \"$out\"\n";
+
     for (const Node* node : targets) {
         const std::string target = node->path();
 
@@ -1236,12 +1237,15 @@ Result<std::string> nixja_gen(
         auto& input = finalInputDrvs[target_derivation.derivation_path];
         if (input.is_null())
             input = { { "dynamicOutputs", json::object() }, { "outputs", json::array() } };
+
         if (std::find(input["outputs"].begin(), input["outputs"].end(), target_derivation.output_name) == input["outputs"].end())
             input["outputs"].push_back(target_derivation.output_name);
+
         if (target_derivation.generates_drv)
             input["dynamicOutputs"][target_derivation.output_name] = {
                 { "dynamicOutputs", json::object() }, { "outputs", json::array({ "out" }) }
             };
+
         install += fmt::format("cp -r \"{}/.\" \"$out/\"\nchmod -R u+w \"$out\"\n", target_derivation.output_path);
     }
 
