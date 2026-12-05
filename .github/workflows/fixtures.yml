@@ -29,6 +29,34 @@ jobs:
                   nix build .#nixja
                   nix develop
 
+    nested-fixtures:
+        needs: build
+        runs-on: ubuntu-latest
+
+        strategy:
+            fail-fast: false
+            matrix:
+                check: [nested-hello, nested-header, nested-generated-header]
+
+        steps:
+            - uses: actions/checkout@v6
+
+            - uses: nixbuild/nix-quick-install-action@v35
+              with:
+                  nix_conf: |
+                      extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
+
+            - uses: nix-community/cache-nix-action@v6
+              with:
+                  primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
+                  save: false
+                  fail-on: primary-key.not-restored
+
+            - name: Build fixture inside a derivation
+              env:
+                  CHECK: ${{ matrix.check }}
+              run: nix build -L ".#checks.x86_64-linux.$CHECK"
+
     fixtures:
         needs: build
         runs-on: ubuntu-latest

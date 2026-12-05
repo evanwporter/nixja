@@ -3,11 +3,13 @@
 
 	inputs = {
 		nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+		nixja-upstream.url = "github:evanwporter/nixja";
 	};
 
 	outputs = {
 		self,
 		nixpkgs,
+		nixja-upstream,
 	}: let
 		systems = [
 			"x86_64-linux"
@@ -121,6 +123,26 @@
 					};
 				});
 
+		checks =
+			forAllSystems (pkgs:
+					builtins.mapAttrs (_: fixture: import ./tests/nested-build.nix ({inherit pkgs;} // fixture)) {
+						nested-hello = {
+							fixture = "hello";
+							target = "hello";
+							expected = "Hello dynamic derivations!";
+						};
+						nested-header = {
+							fixture = "header";
+							target = "hello";
+							expected = "Hello header example!";
+						};
+						nested-generated-header = {
+							fixture = "generated-header";
+							target = "main";
+							expected = "Hello generated header example!";
+						};
+					});
+
 		devShells =
 			forAllSystems (pkgs: let
 					llvmPkgs = pkgs.llvmPackages_22;
@@ -164,6 +186,7 @@
 											python3Packages.pytest
 
 											vhs
+											nixja-upstream.packages.${pkgs.stdenv.hostPlatform.system}.default
 
 											(writeShellScriptBin "nds" ''
                           exec ${nix}/bin/nix derivation show "$@"
