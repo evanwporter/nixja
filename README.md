@@ -22,7 +22,7 @@ But the hope is to maintain first class support for Ninja files generated with M
 
 ## Getting Started
 
-Nixja requires Nix 2.36 or newer. Enable the `ca-derivations`, and `dynamic-derivations` experimental features in your Nix configuration:
+Nixja requires Nix 2.36 or newer. Enable the `ca-derivations` and `dynamic-derivations` experimental features in your Nix configuration:
 
 ```ini
 experimental-features = ca-derivations dynamic-derivations
