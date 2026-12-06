@@ -142,6 +142,11 @@
 							target = "main";
 							expected = "Hello generated header example!";
 						};
+						nested-multi-source = {
+							fixture = "multi-source";
+							target = "main";
+							expected = "Hello multi-source example!";
+						};
 					});
 
 		devShells =
