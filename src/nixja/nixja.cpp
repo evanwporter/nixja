@@ -5,8 +5,8 @@
 #include <fmt/format.h>
 #include <fmt/ranges.h>
 
-#include <nix/store/globals.hh>
 #include <nix/store/build.hh>
+#include <nix/store/globals.hh>
 #include <nix/store/local-fs-store.hh>
 #include <nix/store/store-api.hh>
 
