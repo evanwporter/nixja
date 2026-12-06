@@ -34,6 +34,8 @@ Result<void> nixja(const BuildContext& ctx) {
             auto* submit = dynamic_cast<nix::SubmitStore*>(ctx.store.get());
             if (!submit)
                 return Err("Store does not support submitting outputs; builder-rpc-v0 is required");
+
+            // Equivalent to the install phase ($installPhase)
             submit->submitOutput(nix::SingleDerivedPath::Opaque { ctx.store->parseStorePath(drv_path) }, "out");
             return { };
         }
