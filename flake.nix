@@ -173,8 +173,8 @@
 											muon
 
 											# Nix
-											nixVersions.nix_2_36
-											boost # https://github.com/NixOS/nix/issues/13782
+											nix
+                                            boost # https://github.com/NixOS/nix/issues/13782
 
 											# Utilities
 											bear
