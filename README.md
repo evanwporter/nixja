@@ -73,7 +73,7 @@ Well incremental compilation is something that nix lacks. In particular incremen
 
 ## Nixja vs Nix-Ninja
 
-Nix-Ninja was a major inspiration for this project, so I though it'd be good to summarize the differences between the two:
+Nix-Ninja was a major inspiration for this project, so I thought it'd be good to summarize the differences between the two:
 
 1) C++ vs Rust
     - This allows nixja to interface with libraries written in C++ such as
