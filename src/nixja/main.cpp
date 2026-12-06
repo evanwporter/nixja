@@ -7,7 +7,6 @@
 #include <argparse/argparse.hpp>
 #include <nix/store/globals.hh>
 #include <nix/store/store-open.hh>
-#include <nix/store/submit-store.hh>
 #include <nix/util/logging.hh>
 
 #include "build_context.hpp"
