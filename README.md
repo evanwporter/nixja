@@ -44,7 +44,7 @@ $ nix run github:evanwporter/nixja -- -C build nixja
 
 ## Command limitations
 
-In order to provide a comprehensive enviornment `nixja` parses the programs from the shell commands (with the hopes of obtaining the `inputSrcs`.
+In order to provide a comprehensive enviornment `nixja` parses the programs from the shell commands with the hopes of obtaining the `inputSrcs`.
 
 Not all shell commands can be parsed. For example enviornment variables won't get parsed.
 
@@ -76,7 +76,8 @@ Well incremental compilation is something that nix lacks. In particular incremen
 Nix-Ninja was a major inspiration for this project, so I thought it'd be good to summarize the differences between the two:
 
 1) C++ vs Rust
-    - This allows nixja to interface with libraries written in C++ such as
+    - Nixja is written in C++ while Nix-Ninja is written in Rust
+    - C++ allows nixja to interface with libraries such as
         - Clang/LLVM (for clang-scan-deps)
         - Ninja
         - Nix
