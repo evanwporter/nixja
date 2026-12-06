@@ -94,14 +94,16 @@ Result<nix::Derivation> buildDerivation(
     env["buildPhase"] = spec.buildPhase;
     env["installPhase"] = spec.installPhase;
     env["outputs"] = fmt::format("{}", fmt::join(spec.outputs, " "));
-    env["requiredSystemFeatures"] = "recursive-nix";
+    if (spec.submitOutputs)
+        env["requiredSystemFeatures"] = "builder-rpc-v0";
 
     // Forward the NIXJA_SRC to child derivations
     env["NIXJA_SRCS"] = nixjaSrcEnv ? nixjaSrcEnv : "";
 
     json outputs = json::object();
     for (const auto& name : spec.outputs) {
-        env[name] = nix::hashPlaceholder(name);
+        if (!spec.submitOutputs)
+            env[name] = nix::hashPlaceholder(name);
         outputs[name] = { { "method", spec.outputMethod }, { "hashAlgo", "sha256" } };
     }
 
@@ -146,7 +148,7 @@ Result<nix::Derivation> buildDerivation(
         { "outputs", outputs },
     };
 
-    return nix::Derivation::parseJsonAndValidate(*store, drv);
+    return nix::derivation::parseJsonAndValidate(*store, drv);
 }
 
 Result<nix::StorePath> writeDerivation(

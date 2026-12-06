@@ -22,6 +22,15 @@ But the hope is to maintain first class support for Ninja files generated with M
 
 ## Getting Started
 
+Nixja requires Nix 2.36 or newer. Enable the `nix-command`, `flakes`,
+`ca-derivations`, and `dynamic-derivations` experimental features in your
+Nix configuration:
+
+```ini
+experimental-features = nix-command flakes ca-derivations dynamic-derivations
+extra-system-features = builder-rpc-v0
+```
+
 Getting started is as simple as doing:
 
 ```shell
@@ -34,6 +43,12 @@ For example to build this repo we can do
 $ cmake -S . -B build -GNinja
 $ nix run github:evanwporter/nixja -- -C build nixja
 ```
+
+To generate a build graph from inside a content-addressed derivation, give the
+builder the `builder-rpc-v0` system feature and run `nixja -t submit`. The
+builder submits the generated derivation as its `out` output; Nix can then
+build that derivation with `builtins.outputOf`. See
+[`tests/nested-build.nix`](./tests/nested-build.nix) for a complete example.
 
 ## Command limitations
 

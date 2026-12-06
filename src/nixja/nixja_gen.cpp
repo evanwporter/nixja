@@ -823,6 +823,7 @@ Result<void> process_compilation_edge(
         .linkPhase = linkPhase,
         .buildPhase = fmt::format("{} -C {} '{}'", NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path),
         .outputMethod = "text",
+        .submitOutputs = true,
         .outputs = outputs,
         .inputSrcs = std::move(store_inputs),
     };

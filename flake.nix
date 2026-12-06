@@ -44,6 +44,7 @@
 			};
 	in {
 		overlays.default = final: prev: {
+			nix = prev.nixVersions.nix_2_36;
 			libninja =
 				import ./nix/libninja.nix {
 					pkgs = final;
@@ -172,7 +173,7 @@
 											muon
 
 											# Nix
-											nix
+											nixVersions.nix_2_36
 											boost # https://github.com/NixOS/nix/issues/13782
 
 											# Utilities

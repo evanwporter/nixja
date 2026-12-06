@@ -17,7 +17,13 @@ jobs:
             - uses: nixbuild/nix-quick-install-action@v35
               with:
                   nix_conf: |
-                      extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
+                      extra-experimental-features = ca-derivations dynamic-derivations
+                      extra-system-features = builder-rpc-v0
+
+            - name: Install Nix 2.36
+              run: |
+                  nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
+                  echo "$nix_path/bin" >> "$GITHUB_PATH"
 
             - uses: nix-community/cache-nix-action@v6
               with:
@@ -36,7 +42,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                check: [nested-hello, nested-header, nested-generated-header]
+                check: [nested-hello, nested-header, nested-generated-header, nested-multi-source]
 
         steps:
             - uses: actions/checkout@v6
@@ -44,7 +50,13 @@ jobs:
             - uses: nixbuild/nix-quick-install-action@v35
               with:
                   nix_conf: |
-                      extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
+                      extra-experimental-features = ca-derivations dynamic-derivations
+                      extra-system-features = builder-rpc-v0
+
+            - name: Install Nix 2.36
+              run: |
+                  nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
+                  echo "$nix_path/bin" >> "$GITHUB_PATH"
 
             - uses: nix-community/cache-nix-action@v6
               with:
@@ -114,7 +126,13 @@ jobs:
             - uses: nixbuild/nix-quick-install-action@v35
               with:
                   nix_conf: |
-                      extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
+                      extra-experimental-features = ca-derivations dynamic-derivations
+                      extra-system-features = builder-rpc-v0
+
+            - name: Install Nix 2.36
+              run: |
+                  nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
+                  echo "$nix_path/bin" >> "$GITHUB_PATH"
 
             - uses: nix-community/cache-nix-action@v6
               with:
@@ -163,7 +181,13 @@ jobs:
             - uses: nixbuild/nix-quick-install-action@v35
               with:
                   nix_conf: |
-                      extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
+                      extra-experimental-features = ca-derivations dynamic-derivations
+                      extra-system-features = builder-rpc-v0
+
+            - name: Install Nix 2.36
+              run: |
+                  nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
+                  echo "$nix_path/bin" >> "$GITHUB_PATH"
 
             - uses: nix-community/cache-nix-action@v6
               with:
@@ -203,7 +227,8 @@ jobs:
     #         - uses: nixbuild/nix-quick-install-action@v35
     #           with:
     #               nix_conf: |
-    #                   extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
+    #                   extra-experimental-features = ca-derivations dynamic-derivations
+    #                   extra-system-features = builder-rpc-v0
     #
     #         - uses: nix-community/cache-nix-action@v6
     #           with:
@@ -261,7 +286,13 @@ jobs:
             - uses: nixbuild/nix-quick-install-action@v35
               with:
                   nix_conf: |
-                      extra-experimental-features = ca-derivations dynamic-derivations recursive-nix
+                      extra-experimental-features = ca-derivations dynamic-derivations
+                      extra-system-features = builder-rpc-v0
+
+            - name: Install Nix 2.36
+              run: |
+                  nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
+                  echo "$nix_path/bin" >> "$GITHUB_PATH"
 
             - uses: nix-community/cache-nix-action@v6
               with:
