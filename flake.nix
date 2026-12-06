@@ -44,6 +44,7 @@
 			};
 	in {
 		overlays.default = final: prev: {
+			nix = prev.nixVersions.nix_2_36;
 			libninja =
 				import ./nix/libninja.nix {
 					pkgs = final;
@@ -141,6 +142,11 @@
 							target = "main";
 							expected = "Hello generated header example!";
 						};
+						nested-multi-source = {
+							fixture = "multi-source";
+							target = "main";
+							expected = "Hello multi-source example!";
+						};
 					});
 
 		devShells =
@@ -173,7 +179,7 @@
 
 											# Nix
 											nix
-											boost # https://github.com/NixOS/nix/issues/13782
+                                            boost # https://github.com/NixOS/nix/issues/13782
 
 											# Utilities
 											bear

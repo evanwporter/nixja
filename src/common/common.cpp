@@ -26,6 +26,8 @@ std::string nixja_store_name(const std::string_view name, const std::string_view
         if (!std::isalnum(ch) && std::string_view("+-._?=").find(c) == std::string_view::npos)
             c = '_';
     }
+    if (prefix.empty())
+        return result;
     const std::string prefix_with_separator = std::string(prefix) + "-";
     if (result.starts_with(prefix_with_separator))
         return result;
@@ -94,14 +96,16 @@ Result<nix::Derivation> buildDerivation(
     env["buildPhase"] = spec.buildPhase;
     env["installPhase"] = spec.installPhase;
     env["outputs"] = fmt::format("{}", fmt::join(spec.outputs, " "));
-    env["requiredSystemFeatures"] = "recursive-nix";
+    if (spec.submitOutputs)
+        env["requiredSystemFeatures"] = "builder-rpc-v0";
 
     // Forward the NIXJA_SRC to child derivations
     env["NIXJA_SRCS"] = nixjaSrcEnv ? nixjaSrcEnv : "";
 
     json outputs = json::object();
     for (const auto& name : spec.outputs) {
-        env[name] = nix::hashPlaceholder(name);
+        if (!spec.submitOutputs)
+            env[name] = nix::hashPlaceholder(name);
         outputs[name] = { { "method", spec.outputMethod }, { "hashAlgo", "sha256" } };
     }
 
@@ -146,7 +150,7 @@ Result<nix::Derivation> buildDerivation(
         { "outputs", outputs },
     };
 
-    return nix::Derivation::parseJsonAndValidate(*store, drv);
+    return nix::derivation::parseJsonAndValidate(*store, drv);
 }
 
 Result<nix::StorePath> writeDerivation(

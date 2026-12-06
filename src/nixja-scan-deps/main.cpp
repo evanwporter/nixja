@@ -13,6 +13,7 @@
 #include <nix/store/globals.hh>
 #include <nix/store/store-api.hh>
 #include <nix/store/store-open.hh>
+#include <nix/store/submit-store.hh>
 #include <nix/util/source-accessor.hh>
 
 #include <fmt/format.h>
@@ -282,20 +283,20 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             /// The path to our generated derivation. The generated derivation describes how to build the relevant
             /// Ninja edge.
             const auto drv = TRY(writeDerivation(store, {
-                                                            .name = name,
-                                                            .storeNamePrefix = "nixja-scan-deps",
+                                                            .name = "compile-scan-batch-" + name.substr(0, name.size() - 4),
+                                                            .storeNamePrefix = "nixja-gen",
                                                             .buildPhase = make_task_command(task, task_command),
                                                             .outputMethod = "nar",
                                                             .inputSrcs = inputSrcs,
                                                         }));
 
-            const char* destination = std::getenv(name.c_str());
-            if (!destination)
-                return Err("Missing Nix output variable: " + name);
+            auto* submit = dynamic_cast<nix::SubmitStore*>(store.get());
+            if (!submit)
+                return Err("Store does not support submitting outputs");
 
             // Equivalent to the install phase ($installPhase)
-            fs::copy_file(store->printStorePath(drv), destination);
-            spdlog::debug("Wrote derivation for {} to {}", target, destination);
+            submit->submitOutput(nix::SingleDerivedPath::Opaque { drv }, name);
+            spdlog::debug("Submitted derivation for {} as {}", target, name);
         }
         spdlog::debug("Generated {} compilation derivations", database.size());
         return { };

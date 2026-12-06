@@ -103,6 +103,8 @@ struct DerivationSpec {
     /// `nar` or `text`
     std::string outputMethod;
 
+    bool submitOutputs = false;
+
     /// Names of the derivation outputs.
     std::vector<std::string> outputs = { "out" };
 
