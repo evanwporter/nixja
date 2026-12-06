@@ -6,6 +6,7 @@
 #include <fmt/ranges.h>
 
 #include <nix/store/globals.hh>
+#include <nix/store/build.hh>
 #include <nix/store/local-fs-store.hh>
 #include <nix/store/store-api.hh>
 
@@ -30,7 +31,7 @@ Result<void> nixja(const BuildContext& ctx) {
     try {
         // Building this one derivation causes Nix to resolve the generator's
         // dynamic output and build the derivation it emits.
-        auto results = ctx.store->buildPathsWithResults(
+        auto results = ctx.store->getBuilder()->buildPathsWithResults(
             { nix::DerivedPath::parse(*ctx.store, drv_path + "^out") });
 
         auto& result = results.at(0);

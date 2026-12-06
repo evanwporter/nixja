@@ -7,6 +7,7 @@
 #include <argparse/argparse.hpp>
 #include <nix/store/globals.hh>
 #include <nix/store/store-open.hh>
+#include <nix/store/submit-store.hh>
 #include <nix/util/logging.hh>
 
 #include "build_context.hpp"
@@ -35,7 +36,7 @@ static std::unique_ptr<argparse::ArgumentParser> make_parser() {
         .metavar("FILE");
     program->add_argument("-t")
         .help("run a subtool (use '-t list' to list subtools)")
-        .choices("restat", "clean", "cleandead", "compdb", "list", "drv")
+        .choices("restat", "clean", "cleandead", "compdb", "list", "drv", "submit")
         .metavar("TOOL");
     return program;
 }
@@ -86,6 +87,7 @@ static void print_subtools() {
       clean  clean built files
      compdb  dump JSON compilation database to stdout
         drv  print the generated derivation path
+     submit  submit the generated derivation as the current builder output
      restat  restats all outputs in the build log
   cleandead  clean built files that are no longer produced by the manifest
 )";
@@ -100,6 +102,15 @@ static Result<void> dispatch(const argparse::ArgumentParser& program) {
         }
         if (*tool == "restat" || *tool == "clean" || *tool == "cleandead" || *tool == "compdb")
             return { };
+        if (*tool == "submit") {
+            const auto ctx = TRY(make_build_context(program));
+            const auto drv = TRY(nixja_gen(ctx));
+            auto* submit = dynamic_cast<nix::SubmitStore*>(ctx.store.get());
+            if (!submit)
+                return Err("Store does not support submitting outputs");
+            submit->submitOutput(nix::SingleDerivedPath::Opaque { ctx.store->parseStorePath(drv) }, "out");
+            return { };
+        }
         if (*tool == "drv") {
             const auto ctx = TRY(make_build_context(program));
             const auto drv = TRY(nixja_gen(ctx));
