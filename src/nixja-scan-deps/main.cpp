@@ -293,6 +293,8 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             auto* submit = dynamic_cast<nix::SubmitStore*>(store.get());
             if (!submit)
                 return Err("Store does not support submitting outputs");
+
+            // Equivalent to the install phase ($installPhase)
             submit->submitOutput(nix::SingleDerivedPath::Opaque { drv }, name);
             spdlog::debug("Submitted derivation for {} as {}", target, name);
         }
