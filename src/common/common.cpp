@@ -26,6 +26,8 @@ std::string nixja_store_name(const std::string_view name, const std::string_view
         if (!std::isalnum(ch) && std::string_view("+-._?=").find(c) == std::string_view::npos)
             c = '_';
     }
+    if (prefix.empty())
+        return result;
     const std::string prefix_with_separator = std::string(prefix) + "-";
     if (result.starts_with(prefix_with_separator))
         return result;

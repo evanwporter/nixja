@@ -45,8 +45,9 @@ $ nix run github:evanwporter/nixja -- -C build nixja
 ```
 
 To generate a build graph from inside a content-addressed derivation, give the
-builder the `builder-rpc-v0` system feature and run `nixja -t submit`. The
-builder submits the generated derivation as its `out` output; Nix can then
+builder the `builder-rpc-v0` system feature and run `nixja` normally. The
+enclosing derivation must have a name ending in `.drv`. Nixja detects
+`NIX_BUILD_TOP` and submits the generated derivation as its `out` output; Nix can then
 build that derivation with `builtins.outputOf`. See
 [`tests/nested-build.nix`](./tests/nested-build.nix) for a complete example.
 

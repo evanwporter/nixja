@@ -1198,9 +1198,22 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
         install += fmt::format("cp -r \"{}/.\" \"$out/\"\nchmod -R u+w \"$out\"\n", target_derivation.output_path);
     }
 
+    // A builder RPC output must have the enclosing derivation's output name.
+    std::string final_name = "nixja-targets";
+    std::string final_prefix = "nixja";
+    if (std::getenv("NIX_BUILD_TOP")) {
+        const auto* name = std::getenv("name");
+        if (!name || !std::string_view(name).ends_with(".drv"))
+            return Err("The enclosing derivation's name must end in .drv");
+        final_name = std::string(name);
+        final_name.resize(final_name.size() - 4);
+        final_prefix.clear();
+    }
+
     /// The final derivation (*.drv)
     const auto final_drv = TRY(writeDerivation(store, {
-                                                          .name = "nixja-targets",
+                                                          .name = final_name,
+                                                          .storeNamePrefix = final_prefix,
                                                           .linkPhase = "",
                                                           .buildPhase = "",
                                                           .installPhase = install,
