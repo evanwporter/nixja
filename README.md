@@ -22,12 +22,10 @@ But the hope is to maintain first class support for Ninja files generated with M
 
 ## Getting Started
 
-Nixja requires Nix 2.36 or newer. Enable the `nix-command`, `flakes`,
-`ca-derivations`, and `dynamic-derivations` experimental features in your
-Nix configuration:
+Nixja requires Nix 2.36 or newer. Enable the `ca-derivations`, and `dynamic-derivations` experimental features in your Nix configuration:
 
 ```ini
-experimental-features = nix-command flakes ca-derivations dynamic-derivations
+experimental-features = ca-derivations dynamic-derivations
 extra-system-features = builder-rpc-v0
 ```
 
