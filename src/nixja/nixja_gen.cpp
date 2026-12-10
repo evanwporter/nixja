@@ -554,6 +554,7 @@ Result<void> create_derivation(
     return { };
 };
 
+/// This is an abstraction that handles compilation edges, static edges and dynamic edges.
 struct ProcessedEdge {
     std::vector<fs::path> inputs;
     std::vector<fs::path> outputs;
@@ -645,6 +646,8 @@ Result<void> process_static_edge(
 
     TaskSpec task_spec;
     task_spec.phony = edge->is_phony();
+
+    task_spec.description = edge->GetBinding("description");
 
     /// Tracks source files (ie: files that already exist and don't need to be created by
     /// a ninja edge). These files are then added to the store and then inputSrcs. They are
@@ -803,6 +806,7 @@ Result<void> process_compilation_edge(
             { "command", processed.command.command },
             { "nixja_output", output_name },
             { "nixja_outputs", edge_outputs },
+            { "description", edge->GetBinding("description") },
         });
     }
 

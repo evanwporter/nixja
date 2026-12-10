@@ -235,6 +235,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 .inputs = input_files,
                 .build_relative = build_relative,
                 .command = entry.at("command").get<std::string>(),
+                .description = entry.at("description").get<std::string>(),
             };
 
             for (const auto& item : entry.at("nixja_outputs"))
@@ -264,7 +265,9 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             for (const auto& path : deps.store)
                 inputSrcs.push_back(fs::path(path).filename().string());
 
-            for (const auto& item : entry.value("nixja_inputs", json::array())) {
+            for (const auto& item :
+                 entry.value("nixja_inputs", json::array())) {
+
                 const std::string path = item.get<std::string>();
                 if (store->isInStore(path)) {
                     const auto [root, ignored_subpath] = store->toStorePath(path);
