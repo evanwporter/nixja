@@ -554,6 +554,7 @@ Result<void> create_derivation(
     return { };
 };
 
+/// This is an abstraction that handles compilation edges, static edges and dynamic edges.
 struct ProcessedEdge {
     std::vector<fs::path> inputs;
     std::vector<fs::path> outputs;
@@ -805,6 +806,7 @@ Result<void> process_compilation_edge(
             { "command", processed.command.command },
             { "nixja_output", output_name },
             { "nixja_outputs", edge_outputs },
+            { "description", edge->GetBinding("description") },
         });
     }
 
