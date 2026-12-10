@@ -236,7 +236,15 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
     for (const auto& output : spec.outputs)
         outputs += shell_quote(output.string()) + " ";
 
-    return fmt::format("{} -i {} -o {} -C {}{} -- {}", shell_quote(task_command.string()), inputs, outputs, shell_quote(spec.build_relative.string()), spec.phony ? " --phony" : "", shell_quote(spec.command));
+    return fmt::format(
+        "{} -i {} -o {} -C {}{}{} -- {}",
+        shell_quote(task_command.string()),
+        inputs,
+        outputs,
+        shell_quote(spec.build_relative.string()),
+        spec.phony ? " --phony" : "",
+        spec.description.empty() ? "" : fmt::format(" -d {}", shell_quote(spec.description)),
+        shell_quote(spec.command));
 }
 
 bool is_within(const fs::path& path, const fs::path& root) {

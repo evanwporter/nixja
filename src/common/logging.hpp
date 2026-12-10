@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include <spdlog/cfg/env.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
 
@@ -21,4 +22,5 @@ inline void init_logging(
     logger->set_level(level);
 
     spdlog::set_default_logger(std::move(logger));
+    spdlog::cfg::load_env_levels();
 }
