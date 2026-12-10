@@ -12,7 +12,7 @@ jobs:
         runs-on: ubuntu-latest
 
         steps:
-            - uses: actions/checkout@v6
+            - uses: actions/checkout@v7
 
             - uses: nixbuild/nix-quick-install-action@v35
               with:
@@ -25,7 +25,7 @@ jobs:
                   nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
                   echo "$nix_path/bin" >> "$GITHUB_PATH"
 
-            - uses: nix-community/cache-nix-action@v6
+            - uses: nix-community/cache-nix-action@v7
               with:
                   primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
                   restore-prefixes-first-match: nixja-single-user-${{ runner.os }}-
@@ -42,10 +42,16 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                check: [nested-hello, nested-header, nested-generated-header, nested-multi-source]
+                check:
+                    [
+                        nested-hello,
+                        nested-header,
+                        nested-generated-header,
+                        nested-multi-source,
+                    ]
 
         steps:
-            - uses: actions/checkout@v6
+            - uses: actions/checkout@v7
 
             - uses: nixbuild/nix-quick-install-action@v35
               with:
@@ -58,7 +64,7 @@ jobs:
                   nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
                   echo "$nix_path/bin" >> "$GITHUB_PATH"
 
-            - uses: nix-community/cache-nix-action@v6
+            - uses: nix-community/cache-nix-action@v7
               with:
                   primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
                   save: false
@@ -121,7 +127,7 @@ jobs:
                           expected: hello pch world there
 
         steps:
-            - uses: actions/checkout@v6
+            - uses: actions/checkout@v7
 
             - uses: nixbuild/nix-quick-install-action@v35
               with:
@@ -134,7 +140,7 @@ jobs:
                   nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
                   echo "$nix_path/bin" >> "$GITHUB_PATH"
 
-            - uses: nix-community/cache-nix-action@v6
+            - uses: nix-community/cache-nix-action@v7
               with:
                   primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
                   save: false
@@ -169,10 +175,10 @@ jobs:
         runs-on: ubuntu-latest
 
         steps:
-            - uses: actions/checkout@v6
+            - uses: actions/checkout@v7
 
             - name: Check out Nix
-              uses: actions/checkout@v6
+              uses: actions/checkout@v7
               with:
                   repository: NixOS/nix
                   ref: 2.35.6
@@ -189,7 +195,7 @@ jobs:
                   nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
                   echo "$nix_path/bin" >> "$GITHUB_PATH"
 
-            - uses: nix-community/cache-nix-action@v6
+            - uses: nix-community/cache-nix-action@v7
               with:
                   primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
                   save: false
@@ -215,10 +221,10 @@ jobs:
     #     runs-on: ubuntu-latest
     #
     #     steps:
-    #         - uses: actions/checkout@v6
+    #         - uses: actions/checkout@v7
     #
     #         - name: Check out LLVM
-    #           uses: actions/checkout@v6
+    #           uses: actions/checkout@v7
     #           with:
     #               repository: llvm/llvm-project
     #               ref: llvmorg-22.1.8
@@ -230,7 +236,7 @@ jobs:
     #                   extra-experimental-features = ca-derivations dynamic-derivations
     #                   extra-system-features = builder-rpc-v0
     #
-    #         - uses: nix-community/cache-nix-action@v6
+    #         - uses: nix-community/cache-nix-action@v7
     #           with:
     #               primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
     #               save: false
@@ -281,7 +287,7 @@ jobs:
         runs-on: ubuntu-latest
 
         steps:
-            - uses: actions/checkout@v6
+            - uses: actions/checkout@v7
 
             - uses: nixbuild/nix-quick-install-action@v35
               with:
@@ -294,7 +300,7 @@ jobs:
                   nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
                   echo "$nix_path/bin" >> "$GITHUB_PATH"
 
-            - uses: nix-community/cache-nix-action@v6
+            - uses: nix-community/cache-nix-action@v7
               with:
                   primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
                   save: false
