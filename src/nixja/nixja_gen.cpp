@@ -646,6 +646,8 @@ Result<void> process_static_edge(
     TaskSpec task_spec;
     task_spec.phony = edge->is_phony();
 
+    task_spec.description = edge->GetBinding("description");
+
     /// Tracks source files (ie: files that already exist and don't need to be created by
     /// a ninja edge). These files are then added to the store and then inputSrcs. They are
     /// also passed along as inputs to `nixja-task`.

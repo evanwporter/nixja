@@ -62,7 +62,13 @@ Result<void> linkPhase(const std::vector<StoreFile>& inputs, const fs::path& nix
 }
 
 // NOTE: inputs is currently unused
-Result<void> buildPhase(const std::vector<StoreFile>& inputs, const std::vector<fs::path> outputs, const fs::path& nix_build_top, const fs::path& build_relative, const std::string& command) {
+Result<void> buildPhase(
+    const std::vector<StoreFile>& inputs,
+    const std::vector<fs::path> outputs,
+    const fs::path& nix_build_top,
+    const fs::path& build_relative,
+    const std::string& description,
+    const std::string& command) {
     // cd into the build directory
     TRY_EC(fs::current_path(nix_build_top / build_relative));
 
@@ -72,6 +78,9 @@ Result<void> buildPhase(const std::vector<StoreFile>& inputs, const std::vector<
         if (!parent.empty())
             TRY_EC(fs::create_directories(parent));
     }
+
+    // Print description and fall back on printing the command
+    spdlog::info(description.empty() ? command : description);
 
     const pid_t child = fork();
     if (child == -1)
@@ -183,6 +192,7 @@ Result<void> nixja_task(
     const std::vector<fs::path>& outputs,
     const fs::path& build_relative,
     const std::string& command,
+    const std::string& description,
     bool phony) {
 
     spdlog::debug("Build relative: {}", build_relative.string());
@@ -213,7 +223,7 @@ Result<void> nixja_task(
     TRY(linkPhase(store_files, nix_build_top, build_relative));
 
     spdlog::debug("Starting build phase");
-    TRY(buildPhase(store_files, outputs, nix_build_top, build_relative, command));
+    TRY(buildPhase(store_files, outputs, nix_build_top, build_relative, description, command));
     spdlog::debug("Starting fixup phase");
     TRY(fixupPhase(store_files, outputs));
 
@@ -233,6 +243,8 @@ int main(int argc, char* argv[]) {
     std::vector<std::string> outputs;
 
     std::vector<std::string>* current_list = nullptr;
+
+    std::string description;
 
     /// The Ninja working directory relative to project_root.
     fs::path build_relative = ".";
@@ -255,6 +267,12 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
             build_relative = argv[++i];
+        } else if (arg == "-d" || arg == "--description") {
+            if (i + 1 >= argc) {
+                std::cerr << "Missing value for " << arg << '\n';
+                return 1;
+            }
+            description = argv[++i];
         } else if (!arg.empty() && arg[0] == '-') {
             std::cerr << "Unknown flag: " << arg << '\n';
             return 1;
@@ -279,6 +297,7 @@ int main(int argc, char* argv[]) {
         output_paths,
         build_relative,
         command,
+        description,
         phony);
 
     if (!result) {

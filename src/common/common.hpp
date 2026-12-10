@@ -134,6 +134,8 @@ struct TaskSpec {
     /// The command to run
     std::string command;
 
+    std::string description;
+
     bool phony = false;
 };
 
