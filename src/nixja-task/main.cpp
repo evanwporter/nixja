@@ -45,7 +45,11 @@ Result<StoreFile> parseStoreFile(const std::string& input) {
  * @param nix_build_top Absolute path of $NIX_BUILD_TOP
  * @return Success or an error if derivation creation fails.
  */
-Result<void> linkPhase(const std::vector<StoreFile>& inputs, const fs::path& nix_build_top, const fs::path& build_relative) {
+Result<void> linkPhase(
+    const std::vector<StoreFile>& inputs,
+    const fs::path& nix_build_top,
+    const fs::path& build_relative) {
+
     TRY_EC(fs::create_directories(nix_build_top));
     for (const auto& store_file : inputs) {
         const auto destination = nix_build_top / store_file.file_relative;
@@ -164,7 +168,11 @@ Result<void> installPhase(const std::vector<fs::path> outputs, const fs::path& b
     return { };
 }
 
-Result<void> installPhonyOutputs(const std::vector<StoreFile>& inputs, const std::vector<fs::path>& outputs, const fs::path& build_relative) {
+Result<void> installPhonyOutputs(
+    const std::vector<StoreFile>& inputs,
+    const std::vector<fs::path>& outputs,
+    const fs::path& build_relative) {
+
     const char* out_env = std::getenv("out");
     if (!out_env)
         return Err("[nixja-task] out is not set");
