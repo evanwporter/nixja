@@ -81,21 +81,17 @@ static Result<BuildContext> make_build_context(const argparse::ArgumentParser& p
     };
 }
 
-static void print_subtools() {
-    std::cout << R"(ninja subtools:
+static Result<void> dispatch(const argparse::ArgumentParser& program) {
+    const auto tool = program.present<std::string>("-t");
+    if (tool) {
+        if (*tool == "list") {
+            std::cout << R"(ninja subtools:
       clean  clean built files
      compdb  dump JSON compilation database to stdout
         drv  print the generated derivation path
      restat  restats all outputs in the build log
   cleandead  clean built files that are no longer produced by the manifest
 )";
-}
-
-static Result<void> dispatch(const argparse::ArgumentParser& program) {
-    const auto tool = program.present<std::string>("-t");
-    if (tool) {
-        if (*tool == "list") {
-            print_subtools();
             return { };
         }
         if (*tool == "restat" || *tool == "clean" || *tool == "cleandead" || *tool == "compdb")
