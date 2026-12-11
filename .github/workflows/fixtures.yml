@@ -42,7 +42,13 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                check: [nested-hello, nested-header, nested-generated-header, nested-multi-source]
+                check:
+                    [
+                        nested-hello,
+                        nested-header,
+                        nested-generated-header,
+                        nested-multi-source,
+                    ]
 
         steps:
             - uses: actions/checkout@v6
@@ -164,7 +170,7 @@ jobs:
                   printf '%s\n' "$EXPECTED" | cmp - <("./result/tests/data/$FOLDER/build/$TARGET")
 
     ninja-build:
-        if: github.event_name == 'workflow_dispatch'
+        # if: github.event_name == 'workflow_dispatch'
         needs: build
         runs-on: ubuntu-latest
 
