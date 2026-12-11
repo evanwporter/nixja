@@ -42,7 +42,13 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                check: [nested-hello, nested-header, nested-generated-header, nested-multi-source]
+                check:
+                    [
+                        nested-hello,
+                        nested-header,
+                        nested-generated-header,
+                        nested-multi-source,
+                    ]
 
         steps:
             - uses: actions/checkout@v6
@@ -254,70 +260,70 @@ jobs:
                   test -x result/build/nix-source/src/nix/build/nix
                   result/build/nix-source/src/nix/build/nix --version
 
-    # clang-build:
-    #     needs: build
-    #     runs-on: ubuntu-latest
-    #
-    #     steps:
-    #         - uses: actions/checkout@v6
-    #
-    #         - name: Check out LLVM
-    #           uses: actions/checkout@v6
-    #           with:
-    #               repository: llvm/llvm-project
-    #               ref: llvmorg-22.1.8
-    #               path: build/llvm-source
-    #
-    #         - uses: nixbuild/nix-quick-install-action@v35
-    #           with:
-    #               nix_conf: |
-    #                   extra-experimental-features = ca-derivations dynamic-derivations
-    #                   extra-system-features = builder-rpc-v0
-    #
-    #         - uses: nix-community/cache-nix-action@v6
-    #           with:
-    #               primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
-    #               save: false
-    #               fail-on: primary-key.not-restored
-    #
-    #         - name: Configure LLVM, Clang and Clang tools
-    #           shell: bash
-    #           run: |
-    #               nix develop --command cmake -S build/llvm-source/llvm -B build/llvm-build -G Ninja \
-    #                 '-DLLVM_ENABLE_PROJECTS=clang;clang-tools-extra' \
-    #                 -DLLVM_ENABLE_MODULES=OFF -DLLVM_TARGETS_TO_BUILD=Native \
-    #                 -DLLVM_INCLUDE_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
-    #               grep -Fx 'LLVM_ENABLE_MODULES:BOOL=OFF' build/llvm-build/CMakeCache.txt
-    #
-    #         - name: Build and verify Clang and clang-tidy with Nixja
-    #           shell: bash
-    #           run: |
-    #               (
-    #                   while true; do
-    #                       date -u
-    #                       free -m
-    #                       df -h / /nix
-    #                       ps -eo pid,ppid,rss,vsz,comm --sort=-rss | head -16 || true
-    #                       sleep 15
-    #                   done
-    #               ) > "$RUNNER_TEMP/clang-resources.log" 2>&1 &
-    #               monitor_pid=$!
-    #               trap 'kill "$monitor_pid" 2>/dev/null || true; wait "$monitor_pid" 2>/dev/null || true' EXIT
-    #               nix run .#nixja -- -C build/llvm-build clang
-    #               test -x result/build/llvm-build/bin/clang
-    #               result/build/llvm-build/bin/clang --version
-    #               nix run .#nixja -- -C build/llvm-build clang-tidy
-    #               test -x result/build/llvm-build/bin/clang-tidy
-    #               result/build/llvm-build/bin/clang-tidy --version
-    #
-    #         - name: Report Clang build diagnostics
-    #           if: failure()
-    #           run: |
-    #               if [ -f "$RUNNER_TEMP/clang-resources.log" ]; then
-    #                   tail -n 120 "$RUNNER_TEMP/clang-resources.log"
-    #               fi
-    #               sudo dmesg -T | tail -n 120 || true
-    #               sudo journalctl -u nix-daemon --no-pager -n 120 || true
+    clang-build:
+        needs: build
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v6
+
+            - name: Check out LLVM
+              uses: actions/checkout@v6
+              with:
+                  repository: llvm/llvm-project
+                  ref: llvmorg-22.1.8
+                  path: build/llvm-source
+
+            - uses: nixbuild/nix-quick-install-action@v35
+              with:
+                  nix_conf: |
+                      extra-experimental-features = ca-derivations dynamic-derivations
+                      extra-system-features = builder-rpc-v0
+
+            - uses: nix-community/cache-nix-action@v6
+              with:
+                  primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
+                  save: false
+                  fail-on: primary-key.not-restored
+
+            - name: Configure LLVM, Clang and Clang tools
+              shell: bash
+              run: |
+                  nix develop --command cmake -S build/llvm-source/llvm -B build/llvm-build -G Ninja \
+                    '-DLLVM_ENABLE_PROJECTS=clang;clang-tools-extra' \
+                    -DLLVM_ENABLE_MODULES=OFF -DLLVM_TARGETS_TO_BUILD=Native \
+                    -DLLVM_INCLUDE_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+                  grep -Fx 'LLVM_ENABLE_MODULES:BOOL=OFF' build/llvm-build/CMakeCache.txt
+
+            - name: Build and verify Clang and clang-tidy with Nixja
+              shell: bash
+              run: |
+                  (
+                      while true; do
+                          date -u
+                          free -m
+                          df -h / /nix
+                          ps -eo pid,ppid,rss,vsz,comm --sort=-rss | head -16 || true
+                          sleep 15
+                      done
+                  ) > "$RUNNER_TEMP/clang-resources.log" 2>&1 &
+                  monitor_pid=$!
+                  trap 'kill "$monitor_pid" 2>/dev/null || true; wait "$monitor_pid" 2>/dev/null || true' EXIT
+                  nix run .#nixja -- -C build/llvm-build clang
+                  test -x result/build/llvm-build/bin/clang
+                  result/build/llvm-build/bin/clang --version
+                  nix run .#nixja -- -C build/llvm-build clang-tidy
+                  test -x result/build/llvm-build/bin/clang-tidy
+                  result/build/llvm-build/bin/clang-tidy --version
+
+            - name: Report Clang build diagnostics
+              if: failure()
+              run: |
+                  if [ -f "$RUNNER_TEMP/clang-resources.log" ]; then
+                      tail -n 120 "$RUNNER_TEMP/clang-resources.log"
+                  fi
+                  sudo dmesg -T | tail -n 120 || true
+                  sudo journalctl -u nix-daemon --no-pager -n 120 || true
 
     # Can nixja build itself
     self-build:
