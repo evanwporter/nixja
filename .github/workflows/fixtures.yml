@@ -163,6 +163,50 @@ jobs:
                   test -L ./result
                   printf '%s\n' "$EXPECTED" | cmp - <("./result/tests/data/$FOLDER/build/$TARGET")
 
+    ninja-build:
+        if: github.event_name == 'workflow_dispatch'
+        needs: build
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v6
+
+            - name: Check out Ninja
+              uses: actions/checkout@v6
+              with:
+                  repository: ninja-build/ninja
+                  ref: v1.12.1
+                  path: build/ninja-source
+
+            - uses: nixbuild/nix-quick-install-action@v35
+              with:
+                  nix_conf: |
+                      extra-experimental-features = ca-derivations dynamic-derivations
+                      extra-system-features = builder-rpc-v0
+
+            - name: Install Nix 2.36
+              run: |
+                  nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
+                  echo "$nix_path/bin" >> "$GITHUB_PATH"
+
+            - uses: nix-community/cache-nix-action@v6
+              with:
+                  primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
+                  save: false
+                  fail-on: primary-key.not-restored
+
+            - name: Generate build.ninja with CMake
+              run: |
+                  nix develop --command env CC=cc CXX=c++ \
+                      cmake -S build/ninja-source -B build/ninja-source/build -G Ninja \
+                      -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
+
+            - name: Build and verify Ninja with Nixja
+              run: |
+                  nix run .#nixja -- -C build/ninja-source/build ninja
+                  test -x result/build/ninja-source/build/ninja
+                  result/build/ninja-source/build/ninja --version
+
     nix-build:
         if: github.event_name == 'workflow_dispatch'
         needs: build
