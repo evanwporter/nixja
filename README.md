@@ -88,7 +88,13 @@ Nix-Ninja was a major inspiration for this project, so I thought it'd be good to
     - Nixja uses clang-scan-deps to parse the headers from every file.
     - Nix-Ninja uses some kind of regex based solution, which fails to understand the nuances of macros
 
-3) (TODO) Ninja dyndeps
+3) Dynamic Dependencies
+    - Read this first: https://github.com/pdtpartners/nix-ninja/blob/main/docs/dynamic-deps.md
+    - Nixja and Nix-Ninja handle this in different ways
+        - Nixja uses a seperate nixja and nixja-scan-deps program.
+        - Idk how Nix-Ninja handles it
+
+4) (TODO) Ninja dyndeps
     - Nix-Ninja is built on N2 which doesn't support dyndeps
     - Nixja is built on Ninja which does support dyndeps
         - This means Nixja will eventually be able too support modules
