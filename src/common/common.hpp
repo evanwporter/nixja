@@ -181,6 +181,7 @@ Result<StoreFile> add_input_to_store(
 /// - an absolute Nix store path
 ///
 /// Does not check existence.
+/// Returns a path relative to `build_root`
 Result<std::filesystem::path> normalize_path(
     const std::filesystem::path& path,
     const std::filesystem::path& source_root,
