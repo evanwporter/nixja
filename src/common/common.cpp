@@ -284,14 +284,13 @@ Result<void> validate_input_path(
     const fs::path& build_root,
     const nix::ref<nix::Store>& store) {
 
-    const auto absolute = build_root / path;
-
     std::error_code ec;
     const auto canonical_root = fs::canonical(source_root, ec);
     if (ec)
         return Err("Cannot resolve source root '{}': {}", source_root.string(), ec.message());
-    const auto canonical = fs::canonical(absolute, ec);
 
+    const auto absolute = source_root / path;
+    const auto canonical = fs::canonical(absolute, ec);
     if (ec)
         return Err(
             "Cannot resolve input path '{}': {}",
