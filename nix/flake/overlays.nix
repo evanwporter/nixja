@@ -16,34 +16,39 @@ final: prev: {
 
     example-hello = final.mkMesonPackage {
         name = "example-hello";
-        src = ./examples/hello;
+        src = self.outPath + "/tests/data/hello";
         target = "hello";
     };
+
     example-header = final.mkMesonPackage {
         name = "example-header";
-        src = ./examples/header;
+        src = self.outPath + "/tests/data/header";
         target = "hello";
         nativeBuildInputs = [ final.pkg-config ];
         buildInputs = [ final.nlohmann_json ];
     };
+
     example-multi-source = final.mkMesonPackage {
         name = "example-multi-source";
-        src = ./examples/multi-source;
+        src = self.outPath + "/tests/data/multi-source";
         target = "main";
     };
+
     example-shared-lib = final.mkMesonPackage {
         name = "example-shared-lib";
-        src = ./examples/shared-lib;
+        src = self.outPath + "/tests/data/shared-lib";
         target = "main";
     };
+
     example-run-script = final.mkMesonPackage {
         name = "example-run-script";
-        src = ./examples/run-script;
+        src = self.outPath + "/tests/data/run-script";
         target = "main";
     };
+
     example-dynamic-deps = final.mkMesonPackage {
         name = "example-dynamic-deps";
-        src = ./examples/dynamic-deps;
+        src = self.outPath + "/tests/data/dynamic-deps";
         target = "main";
         nativeBuildInputs = [ final.pkg-config ];
         buildInputs = [ final.nlohmann_json ];
@@ -51,30 +56,34 @@ final: prev: {
 
     example-generated-header = final.mkMesonPackage {
         name = "example-generated-header";
-        src = ./examples/generated-header;
+        src = self.outPath + "/tests/data/generated-header";
         target = "main";
     };
+
     example-generated-tool = final.mkCMakePackage {
         name = "example-generated-tool";
-        src = ./examples/generated-tool;
+        src = self.outPath + "/tests/data/generated-tool";
         target = "main";
     };
+
     example-fmt-lib = final.mkMesonPackage {
         name = "example-fmt-lib";
-        src = ./examples/fmt-lib;
+        src = self.outPath + "/tests/data/fmt-lib";
         target = "hello";
         nativeBuildInputs = [ final.pkg-config ];
         buildInputs = [ final.fmt ];
     };
+
     example-fmt-pch = final.mkCMakePackage {
         name = "example-fmt-pch";
-        src = ./examples/fmt-pch;
+        src = self.outPath + "/tests/data/fmt-pch";
         target = "hello";
         buildInputs = [ final.fmt ];
     };
+
     example-phony = final.mkNinjaPackage {
         name = "example-phony";
-        src = ./examples/phony;
+        src = self.outPath + "/tests/data/phony";
         target = "all";
     };
 
