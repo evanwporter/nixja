@@ -481,11 +481,8 @@ Result<void> create_derivation(
     inputSrcs.push_back(
         fs::path(source_store_path).filename().string());
 
-    /// HACK: This wouldn't be necessary if we used the nix generated binary + wrapper.
-    if (nixja_scan_deps_path.is_absolute())
-        inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
-    if (nixja_task_path.is_absolute())
-        inputSrcs.push_back(nixja_task_path.parent_path().parent_path().filename().string());
+    inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
+    inputSrcs.push_back(nixja_task_path.parent_path().parent_path().filename().string());
     inputSrcs.push_back(fs::path(NIX_STORE_PACKAGE_PATH).filename().string());
     inputSrcs.push_back(fs::path(NIX_UTIL_PACKAGE_PATH).filename().string());
     inputSrcs.push_back(fs::path(FMT_PACKAGE_PATH).filename().string());
@@ -670,18 +667,7 @@ Result<void> process_static_edge(
     task_spec.build_relative = build_relative;
     task_spec.command = processed.command.command;
 
-    // HACK: Obtain working NIXJA_TASK_PATH
-    const fs::path configured_task_path = NIXJA_TASK_PATH;
-    const fs::path task_path = configured_task_path.is_absolute()
-        ? configured_task_path
-        : source_root / configured_task_path;
-    const fs::path canonical_task_path = TRY_EC(fs::canonical(task_path));
-    const fs::path task_command = store->isInStore(canonical_task_path.string())
-        ? canonical_task_path
-        : fs::path(store->printStorePath(store->addToStore(
-              nixja_store_name("nixja-task", "nixja-gen"),
-              nix::makeFSSourceAccessor(canonical_task_path),
-              nix::ContentAddressMethod::Raw::NixArchive)));
+    const fs::path task_command = NIXJA_TASK_PATH;
     const auto [task_store_path, _] = store->toStorePath(task_command.string());
 
     const auto buildPhase = make_task_command(task_spec, task_command);
@@ -1203,21 +1189,16 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
     }
 
     // A builder RPC output must have the enclosing derivation's output name.
-    std::string final_name = "nixja-targets";
-    std::string final_prefix = "nixja";
-    if (std::getenv("NIX_BUILD_TOP")) {
-        const auto* name = std::getenv("name");
-        if (!name || !std::string_view(name).ends_with(".drv"))
-            return Err("The enclosing derivation's name must end in .drv");
-        final_name = std::string(name);
-        final_name.resize(final_name.size() - 4);
-        final_prefix.clear();
-    }
+    const auto* name = std::getenv("name");
+    if (!name || !std::string_view(name).ends_with(".drv"))
+        return Err("The enclosing derivation's name must end in .drv");
+    std::string final_name(name);
+    final_name.resize(final_name.size() - 4);
 
     /// The final derivation (*.drv)
     const auto final_drv = TRY(writeDerivation(store, {
                                                           .name = final_name,
-                                                          .storeNamePrefix = final_prefix,
+                                                          .storeNamePrefix = "",
                                                           .linkPhase = "",
                                                           .buildPhase = "",
                                                           .installPhase = install,

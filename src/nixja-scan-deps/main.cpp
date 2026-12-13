@@ -101,10 +101,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
         spdlog::debug("Scanning dependencies for {} compilation commands", database.size());
         spdlog::debug("Compilation database: {}; source root: {}", compilation_database.string(), source_root.string());
 
-        const fs::path configured_task_path = NIXJA_TASK_PATH;
-        const fs::path task_path = configured_task_path.is_absolute()
-            ? configured_task_path
-            : source_root / configured_task_path;
+        const fs::path task_command = NIXJA_TASK_PATH;
 
         // TODO: not technically necessary since this is set in nixja gen
         for (auto& entry : database)
@@ -186,17 +183,6 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
         nix::initLibStore(true);
         const nix::ref<nix::Store> store = nix::openStore();
 
-        // Add `nixja-scan-deps` to the store and gets it path.
-        // HACK: This is unnecessary if we use the nix build
-        // TODO: We need put all of these hacks into their own function that
-        // returns a vector of input srcs
-        const fs::path canonical_task = fs::canonical(task_path);
-        const fs::path task_command = store->isInStore(canonical_task.string())
-            ? canonical_task
-            : fs::path(store->printStorePath(store->addToStore(
-                  nixja_store_name("nixja-task", "nixja-scan-deps"),
-                  nix::makeFSSourceAccessor(canonical_task),
-                  nix::ContentAddressMethod::Raw::NixArchive)));
         const auto [task_store_path, _] = store->toStorePath(task_command.string());
 
         for (const auto& [entry, scan_result] :
