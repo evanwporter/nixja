@@ -22,7 +22,7 @@ jobs:
 
             - name: Install Nix 2.36
               run: |
-                  nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
+                  nix_path=$(nix build --no-link --print-out-paths --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.nixVersions.nix_2_36.out')
                   echo "$nix_path/bin" >> "$GITHUB_PATH"
 
             - uses: nix-community/cache-nix-action@v6
@@ -59,7 +59,7 @@ jobs:
                       extra-system-features = builder-rpc-v0
             - name: Install Nix 2.36
               run: |
-                  nix_path=$(nix build --no-link --print-out-paths --impure --expr '((builtins.getFlake (toString ./.)).pkgs "x86_64-linux").nix')
+                  nix_path=$(nix build --no-link --print-out-paths --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux.nixVersions.nix_2_36.out')
                   echo "$nix_path/bin" >> "$GITHUB_PATH"
             - uses: nix-community/cache-nix-action@v6
               with:
