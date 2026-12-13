@@ -28,7 +28,11 @@ pkgs.stdenv.mkDerivation {
     ];
 
     buildFlags = [ "nixja-task" ];
-    cmakeFlags = [ "-DNIXJA_BUILD_TESTS=OFF" ];
+    cmakeFlags = [
+        "-DNIXJA_BUILD_TESTS=OFF"
+        "-DNIXJA_BUILD_COMPONENT=nixja-task"
+
+    ];
 
     installPhase = ''
         					runHook preInstall

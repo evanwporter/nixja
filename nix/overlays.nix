@@ -2,17 +2,22 @@
 {
     flake.overlays.internal =
         let
-            nixja-src = inputs.nixpkgs.lib.fileset.toSource {
-                root = ../.;
-                fileset = inputs.nixpkgs.lib.fileset.unions [
-                    ../src
-                    ../CMakeLists.txt
-                    ../VERSION
-                    ../cmake/toolchain.cmake
-                    ../external/expected_fs.hpp
-                    ../external/clang-scan-deps
-                ];
-            };
+            fileset = inputs.nixpkgs.lib.fileset;
+            componentSrc =
+                component: extra:
+                fileset.toSource {
+                    root = ../.;
+                    fileset = fileset.unions (
+                        [
+                            ../src/common
+                            component
+                            ../CMakeLists.txt
+                            ../VERSION
+                            ../cmake/toolchain.cmake
+                        ]
+                        ++ extra
+                    );
+                };
         in
         final: prev:
         (import ./pkgs/tests { inherit self final; })
@@ -46,19 +51,19 @@
             # Builder for a single scanned Ninja edge.
             nixja-task = import ./pkgs/nixja-task.nix {
                 pkgs = final;
-                inherit nixja-src;
+                nixja-src = componentSrc ../src/nixja-task [ ../external/expected_fs.hpp ];
             };
 
             # C++ dependency scanner
             nixja-scan-deps = import ./pkgs/nixja-scan-deps.nix {
                 pkgs = final;
-                inherit nixja-src;
+                nixja-src = componentSrc ../src/nixja-scan-deps [ ../external/clang-scan-deps ];
             };
 
             # C++ driver
             nixja = import ./pkgs/nixja.nix {
                 pkgs = final;
-                inherit nixja-src;
+                nixja-src = componentSrc ../src/nixja [ ../external/expected_fs.hpp ];
             };
         };
 

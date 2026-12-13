@@ -3,6 +3,7 @@
 {
     test-ninja = import ./ninja.nix final;
     test-nix = import ./nix.nix final;
+    test-nixja = import ./nixja.nix final;
 
     example-hello = final.mkMesonPackage {
         name = "example-hello";

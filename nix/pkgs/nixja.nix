@@ -33,6 +33,7 @@ pkgs.stdenv.mkDerivation {
 
     cmakeFlags = [
         "-DNIXJA_BUILD_TESTS=OFF"
+        "-DNIXJA_BUILD_COMPONENT=nixja"
         "-DnixjaScanDeps=${pkgs.nixja-scan-deps}/bin/nixja-scan-deps"
         "-DnixjaTask=${pkgs.nixja-task}/bin/nixja-task"
     ];

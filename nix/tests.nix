@@ -46,30 +46,46 @@
             };
         in
         {
-            checks = lib.mapAttrs' (
-                name: example:
-                let
-                    built = (builtins.getAttr "example-${name}" pkgs).target;
-                    executable = example.executable or "build/main";
-                in
-                lib.nameValuePair "example-${name}" (
-                    pkgs.runCommand "nixja-example-${name}-check" { inherit built; } ''
-                        "$built/${executable}" > actual
-                        printf '%s\n' ${lib.escapeShellArg example.expected} > expected
-                        cmp expected actual
-                        ${example.extraCheck or ""}
-                        touch "$out"
-                    ''
-                )
-            ) examples // {
-                test-nix = pkgs.runCommand "nixja-test-nix-check" {
-                    built = pkgs.test-nix.target;
-                } ''
-                    "$built/build/nix" --version > actual
-                    printf '%s\n' ${lib.escapeShellArg "nix (Nix) ${pkgs.nix.version}"} > expected
-                    cmp expected actual
-                    touch "$out"
-                '';
-            };
+            checks =
+                lib.mapAttrs' (
+                    name: example:
+                    let
+                        built = (builtins.getAttr "example-${name}" pkgs).target;
+                        executable = example.executable or "build/main";
+                    in
+                    lib.nameValuePair "example-${name}" (
+                        pkgs.runCommand "nixja-example-${name}-check" { inherit built; } ''
+                            "$built/${executable}" > actual
+                            printf '%s\n' ${lib.escapeShellArg example.expected} > expected
+                            cmp expected actual
+                            ${example.extraCheck or ""}
+                            touch "$out"
+                        ''
+                    )
+                ) examples
+                // {
+                    # TODO: Abstract this
+                    test-nixja =
+                        pkgs.runCommand "nixja-self-build-check"
+                            {
+                                built = pkgs.test-nixja.target;
+                            }
+                            ''
+                                "$built/build/src/nixja/nixja" --help > help
+                                grep -F 'A Ninja compatible build system for Nix.' help
+                                touch "$out"
+                            '';
+                    test-nix =
+                        pkgs.runCommand "nixja-test-nix-check"
+                            {
+                                built = pkgs.test-nix.target;
+                            }
+                            ''
+                                "$built/build/nix" --version > actual
+                                printf '%s\n' ${lib.escapeShellArg "nix (Nix) ${pkgs.nix.version}"} > expected
+                                cmp expected actual
+                                touch "$out"
+                            '';
+                };
         };
 }
