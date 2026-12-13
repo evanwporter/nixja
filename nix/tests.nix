@@ -7,6 +7,9 @@
                 hello = {
                     expected = "Hello dynamic derivations!";
                 };
+                embed = {
+                    expected = "Hello embedded data!";
+                };
                 header = {
                     expected = "Hello header example!";
                 };

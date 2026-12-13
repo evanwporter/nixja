@@ -39,6 +39,7 @@
         legacyPackages = pkgs.lib.optionalAttrs (builtins ? outputOf) {
             example-hello = pkgs.example-hello.target;
             example-header = pkgs.example-header.target;
+            example-embed = pkgs.example-embed.target;
             example-multi-source = pkgs.example-multi-source.target;
             example-shared-lib = pkgs.example-shared-lib.target;
             example-run-script = pkgs.example-run-script.target;

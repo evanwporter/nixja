@@ -168,8 +168,11 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 entry["arguments"] = std::move(args);
             }
         }
+        ScanOptions scan_options;
+        // Dependency-directives scanning omits files referenced by #embed.
+        scan_options.mode = clang::dependencies::ScanningMode::CanonicalPreprocessing;
         const auto scan_results = clang_scan_deps(
-            std::make_unique<NixjaCompilationDatabase>(scan_database));
+            std::make_unique<NixjaCompilationDatabase>(scan_database), scan_options);
 
         if (scan_results.size() != database.size())
             return Err("Unexpected number of dependency scan results");

@@ -43,6 +43,7 @@ jobs:
                 check:
                     - example-hello
                     - example-header
+                    - example-embed
                     - example-multi-source
                     - example-shared-lib
                     - example-run-script

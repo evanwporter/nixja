@@ -11,6 +11,12 @@
         target = "main";
     };
 
+    example-embed = final.mkMesonPackage {
+        name = "example-embed";
+        src = self.outPath + "/tests/data/embed";
+        target = "main";
+    };
+
     example-header = final.mkMesonPackage {
         name = "example-header";
         src = self.outPath + "/tests/data/header";
