@@ -86,34 +86,6 @@ struct Derivation {
     std::string output_path;
 };
 
-struct TextEdit {
-    uint32_t start;
-    uint32_t end;
-    std::string replacement;
-};
-
-/// Apply list of TextEdits to a string
-void apply_edits(
-    std::string& source,
-    std::vector<TextEdit>& edits) {
-
-    // reverse sorting since changing the substring sizes at the end
-    // won't mess up the substrings at the beginning
-    std::sort(
-        edits.begin(),
-        edits.end(),
-        [](const auto& a, const auto& b) {
-            return a.start > b.start;
-        });
-
-    for (const auto& edit : edits) {
-        source.replace(
-            edit.start,
-            edit.end - edit.start,
-            edit.replacement);
-    }
-}
-
 // Produced inputs may not exist until their producing edge has run.
 Result<fs::path> normalize_node_input(
     const Node* node,
@@ -131,29 +103,6 @@ Result<fs::path> normalize_node_input(
     else
         TRY(validate_input_path(path, source_root, build_root, store));
     return path;
-}
-
-// CMake may embed source-tree paths in commands executed in the staged tree.
-void rewrite_project_paths(std::string& command, const fs::path& source_root) {
-    const std::string prefix = source_root.string() + "/";
-    std::string rewritten;
-    char quote = 0;
-    for (size_t i = 0; i < command.size();) {
-        if (command.compare(i, prefix.size(), prefix) == 0) {
-            rewritten += quote == '\'' ? "'\"$NIX_BUILD_TOP/\"'" : quote == '"' ? "${NIX_BUILD_TOP}/"
-                                                                                : "\"$NIX_BUILD_TOP/\"";
-            i += prefix.size();
-        } else {
-            const char c = command[i++];
-            rewritten += c;
-            if (c == '\\' && quote != '\'' && i < command.size()) {
-                rewritten += command[i++];
-            } else if ((c == '\'' || c == '"') && (!quote || quote == c)) {
-                quote = quote ? 0 : c;
-            }
-        }
-    }
-    command = std::move(rewritten);
 }
 
 // Dynamic derivation outputs must end in .drv. Keep the Ninja output
@@ -273,10 +222,7 @@ void collect_commands(const TSNode node, const std::string_view source, std::vec
 }
 
 /// Given a generic NINJA command, we parse all the possible NIX STORE paths from it
-/// We also rework the program (the first arg in the command), so that it complies.
-///
-/// For example if the program is an absolute path under source_root, then we add the path
-/// to the store and replace the program with the path from the store.
+/// Local and store executable dependencies are recorded without changing the command.
 /// TODO: Parse the complex shell syntax like program1 && program2
 /// TODO: Rework to flow better & DRY
 Result<Command> parseCommand(
@@ -326,33 +272,12 @@ Result<Command> parseCommand(
         .inputSrcs = { },
     };
 
-    std::vector<TextEdit> edits;
-
     for (const auto& invocation : commands) {
         const std::string program(invocation.program);
         const fs::path programPath(program);
 
-        if (program == "cd") {
-            llvm::BumpPtrAllocator allocator;
-            llvm::StringSaver saver(allocator);
-            llvm::SmallVector<const char*> args;
-            llvm::cl::TokenizeGNUCommandLine(invocation.command, saver, args);
-            if (args.size() == 2) {
-                const fs::path directory(args[1]);
-                if (directory.is_absolute() && is_within(directory.lexically_normal(), ctx.build_root)
-                    && fs::is_directory(directory)) {
-                    const auto relative = directory.lexically_normal().lexically_relative(ctx.source_root).generic_string();
-                    std::string quoted = "\"$NIX_BUILD_TOP/\"'";
-                    for (const char c : relative)
-                        quoted += c == '\'' ? "'\\''" : std::string(1, c);
-                    quoted += "'";
-                    edits.push_back({ invocation.program_offset, invocation.program_offset, "mkdir -p -- " + quoted + " && " });
-                }
-            }
-            continue;
-        }
-        // `:` is a no-op
-        if (program == ":")
+        // These are shell builtins, not external programs.
+        if (program == "cd" || program == ":")
             continue;
 
         // Collect include and library paths for each command.
@@ -374,15 +299,6 @@ Result<Command> parseCommand(
                 // We use validate output path because the path may not exist yet.
                 TRY(validate_output_path(path, ctx.source_root, ctx.build_root, ctx.store));
 
-                // If its an absolute path then it'll look like /home/evan/project/generator.sh.
-                // So we need convert it too $NIX_BUILD_TOP/project/generator.sh
-                if (programPath.is_absolute()) {
-                    std::string quoted_path = "\"$NIX_BUILD_TOP/\"'";
-                    for (const char c : (ctx.build_relative / path).lexically_normal().generic_string())
-                        quoted_path += c == '\'' ? "'\\''" : std::string(1, c);
-                    quoted_path += "'";
-                    edits.push_back({ invocation.program_offset, invocation.program_offset + static_cast<uint32_t>(invocation.program.size()), quoted_path });
-                }
                 continue;
             }
 
@@ -408,14 +324,6 @@ Result<Command> parseCommand(
                 const auto imported = TRY(add_input_to_store(path, ctx.store, ctx.source_root, ctx.build_root));
                 const std::string store_path = imported.source_store_path.string();
 
-                // We need to replace the program relative path with its path in the nix store.
-                // Queue the replacement rather than immediately modifying the command.
-                edits.push_back({
-                    .start = invocation.program_offset,
-                    .end = invocation.program_offset + static_cast<uint32_t>(invocation.program.size()),
-                    .replacement = store_path,
-                });
-
                 result.inputSrcs.insert(store_path);
             }
 
@@ -430,10 +338,6 @@ Result<Command> parseCommand(
                 ctx.store->printStorePath(storePath));
         }
     }
-
-    // Apply replacements
-    apply_edits(result.command, edits);
-    rewrite_project_paths(result.command, ctx.source_root);
 
     return result;
 }
