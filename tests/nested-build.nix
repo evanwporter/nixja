@@ -3,10 +3,11 @@
     fixture,
     target,
     expected,
+    buildSystem ? "cmake",
 }:
 let
     graph = builtins.derivation {
-        name = "nixja-targets.drv";
+        name = "nixja-${buildSystem}-${fixture}-targets.drv";
         system = pkgs.stdenv.hostPlatform.system;
         builder = "${pkgs.bash}/bin/bash";
         args = [
@@ -16,7 +17,7 @@ let
                 cp -r "$src" source
                 chmod -R u+w source
                 cd source
-                cmake -S . -B build -G Ninja
+                ${if buildSystem == "meson" then "meson setup build" else "cmake -S . -B build -G Ninja"}
                 nixja -C build ${target}
             ''
         ];
@@ -29,6 +30,7 @@ let
             ++ [
                 pkgs.nixja
                 pkgs.cmake
+                pkgs.meson
                 pkgs.ninja
                 pkgs.llvmPackages_22.clang
             ]
@@ -39,7 +41,7 @@ let
     };
     built = builtins.outputOf graph.outPath "out";
 in
-pkgs.runCommand "nixja-nested-${fixture}-check" { inherit built; } ''
+pkgs.runCommand "nixja-nested-${buildSystem}-${fixture}-check" { inherit built; } ''
     printf '%s\n' ${pkgs.lib.escapeShellArg expected} > expected
     "$built/build/${target}" > actual
     cmp expected actual

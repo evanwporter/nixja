@@ -15,9 +15,8 @@
         let
             systems = [
                 "x86_64-linux"
-                "aarch64-linux"
-                "aarch64-darwin"
-                "x86_64-darwin"
+                # "aarch64-linux"
+                # "aarch64-darwin"
             ];
 
             pkgsFor =
@@ -26,6 +25,12 @@
                     inherit system;
                     overlays = [ self.overlays.default ];
                 };
+
+            nixosTestsFor = pkgs:
+                if pkgs.stdenv.hostPlatform.isLinux then
+                    import ./nix/nixos { inherit self pkgs; }
+                else
+                    { checks = { }; apps = { }; legacyPackages = { }; };
 
             forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f (pkgsFor system));
 
@@ -45,46 +50,7 @@
                 };
         in
         {
-            overlays.default = final: prev: {
-                nix = prev.nixVersions.nix_2_36;
-                libninja = import ./nix/libninja.nix {
-                    pkgs = final;
-                    ninja = prev.ninja;
-                };
-                libpatchelf = import ./nix/libpatchelf.nix {
-                    pkgs = final;
-                    patchelf = prev.patchelf;
-                };
-                corePackages = with final; [
-                    bash
-                    coreutils
-                    findutils
-                    which
-                    patchelf
-                    stdenv.cc
-                    clang-tools
-                ];
-
-                corePath = final.lib.makeBinPath (final.corePackages ++ [ final.llvmPackages_22.clang ]);
-
-                # Builder for a single scanned Ninja edge.
-                nixja-task = import ./nix/nixja-task.nix {
-                    pkgs = final;
-                    inherit self tree-sitter-bash;
-                };
-
-                # C++ dependency scanner
-                nixja-scan-deps = import ./nix/nixja-scan-deps.nix {
-                    pkgs = final;
-                    inherit self tree-sitter-bash;
-                };
-
-                # C++ driver
-                nixja = import ./nix/nixja.nix {
-                    pkgs = final;
-                    inherit self tree-sitter-bash;
-                };
-            };
+            overlays.default = import ./nix/flake/overlays.nix { inherit self tree-sitter-bash; };
 
             pkgs = pkgsFor;
 
@@ -97,7 +63,19 @@
                 libpatchelf = pkgs.libpatchelf;
             });
 
-            apps = forAllSystems (pkgs: {
+            legacyPackages = forAllSystems (
+                pkgs:
+                nixpkgs.lib.optionalAttrs (builtins ? outputOf) {
+                    example-hello = pkgs.example-hello.target;
+                    example-header = pkgs.example-header.target;
+                    example-multi-source = pkgs.example-multi-source.target;
+                    example-shared-lib = pkgs.example-shared-lib.target;
+                    example-run-script = pkgs.example-run-script.target;
+                    example-dynamic-deps = pkgs.example-dynamic-deps.target;
+                } // (nixosTestsFor pkgs).legacyPackages
+            );
+
+            apps = forAllSystems (pkgs: (nixosTestsFor pkgs).apps // {
                 default = {
                     type = "app";
                     program = "${pkgs.nixja}/bin/nixja";
@@ -121,28 +99,8 @@
 
             checks = forAllSystems (
                 pkgs:
-                builtins.mapAttrs (_: fixture: import ./tests/nested-build.nix ({ inherit pkgs; } // fixture)) {
-                    nested-hello = {
-                        fixture = "hello";
-                        target = "hello";
-                        expected = "Hello dynamic derivations!";
-                    };
-                    nested-header = {
-                        fixture = "header";
-                        target = "hello";
-                        expected = "Hello header example!";
-                    };
-                    nested-generated-header = {
-                        fixture = "generated-header";
-                        target = "main";
-                        expected = "Hello generated header example!";
-                    };
-                    nested-multi-source = {
-                        fixture = "multi-source";
-                        target = "main";
-                        expected = "Hello multi-source example!";
-                    };
-                }
+                import ./nix/tests { inherit pkgs; }
+                // (nixosTestsFor pkgs).checks
             );
 
             devShells = forAllSystems (

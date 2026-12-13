@@ -1,0 +1,79 @@
+{ self, tree-sitter-bash }:
+final: prev: {
+    nix = prev.nixVersions.nix_2_36;
+    libninja = import ./pkgs/libninja.nix {
+        pkgs = final;
+        ninja = prev.ninja;
+    };
+    libpatchelf = import ./pkgs/libpatchelf.nix {
+        pkgs = final;
+        patchelf = prev.patchelf;
+    };
+    mkMesonPackage = final.callPackage ./pkgs/mkMesonPackage { };
+    mkCMakePackage = final.callPackage ./pkgs/mkCMakePackage { };
+
+    example-hello = final.mkMesonPackage {
+        name = "example-hello";
+        src = ./examples/hello;
+        target = "hello";
+    };
+    example-header = final.mkMesonPackage {
+        name = "example-header";
+        src = ./examples/header;
+        target = "hello";
+        nativeBuildInputs = [ final.pkg-config ];
+        buildInputs = [ final.nlohmann_json ];
+    };
+    example-multi-source = final.mkMesonPackage {
+        name = "example-multi-source";
+        src = ./examples/multi-source;
+        target = "main";
+    };
+    example-shared-lib = final.mkMesonPackage {
+        name = "example-shared-lib";
+        src = ./examples/shared-lib;
+        target = "main";
+    };
+    example-run-script = final.mkMesonPackage {
+        name = "example-run-script";
+        src = ./examples/run-script;
+        target = "main";
+    };
+    example-dynamic-deps = final.mkMesonPackage {
+        name = "example-dynamic-deps";
+        src = ./examples/dynamic-deps;
+        target = "main";
+        nativeBuildInputs = [ final.pkg-config ];
+        buildInputs = [ final.nlohmann_json ];
+    };
+
+    corePackages = with final; [
+        bash
+        coreutils
+        findutils
+        which
+        patchelf
+        stdenv.cc
+        clang-tools
+    ];
+
+    corePath = final.lib.makeBinPath (final.corePackages ++ [ final.llvmPackages_22.clang ]);
+
+    # Builder for a single scanned Ninja edge.
+    nixja-task = import ./pkgs/nixja-task.nix {
+        pkgs = final;
+        inherit self tree-sitter-bash;
+    };
+
+    # C++ dependency scanner
+    nixja-scan-deps = import ./pkgs/nixja-scan-deps.nix {
+        pkgs = final;
+        inherit self tree-sitter-bash;
+    };
+
+    # C++ driver
+    nixja = import ./pkgs/nixja.nix {
+        pkgs = final;
+        inherit self tree-sitter-bash;
+    };
+}
