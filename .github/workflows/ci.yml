@@ -72,4 +72,16 @@ jobs:
                   save: false
                   fail-on: primary-key.not-restored
             - name: Build and check example
-              run: nix build -L ".#checks.x86_64-linux.example-${{ matrix.test }}"
+              env:
+                  EXAMPLE: ${{ matrix.test }}
+              run: |
+                  export EXAMPLE_RESULT="$(nix build -L --no-link --print-out-paths ".#example-$EXAMPLE")"
+                  nix build -L --no-link --impure --expr '
+                    let
+                      flake = builtins.getFlake (toString ./.);
+                      pkgs = flake.inputs.nixpkgs.legacyPackages.x86_64-linux;
+                    in import ./nix/tests.nix {
+                      inherit pkgs;
+                      name = builtins.getEnv "EXAMPLE";
+                      built = builtins.storePath (builtins.getEnv "EXAMPLE_RESULT");
+                    }'
