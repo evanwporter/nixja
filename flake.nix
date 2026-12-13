@@ -26,11 +26,7 @@
                     overlays = [ self.overlays.default ];
                 };
 
-            nixosTestsFor = pkgs:
-                if pkgs.stdenv.hostPlatform.isLinux then
-                    import ./nix/nixos { inherit self pkgs; }
-                else
-                    { checks = { }; apps = { }; legacyPackages = { }; };
+            nixosTestsFor = pkgs: import ./nix/nixos { inherit self pkgs; };
 
             forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f (pkgsFor system));
 
@@ -72,36 +68,37 @@
                     example-shared-lib = pkgs.example-shared-lib.target;
                     example-run-script = pkgs.example-run-script.target;
                     example-dynamic-deps = pkgs.example-dynamic-deps.target;
-                } // (nixosTestsFor pkgs).legacyPackages
+                }
+                // (nixosTestsFor pkgs).legacyPackages
             );
 
-            apps = forAllSystems (pkgs: (nixosTestsFor pkgs).apps // {
-                default = {
-                    type = "app";
-                    program = "${pkgs.nixja}/bin/nixja";
-                };
-
-                nixja = {
-                    type = "app";
-                    program = "${pkgs.nixja}/bin/nixja";
-                };
-
-                nixja-scan-deps = {
-                    type = "app";
-                    program = "${pkgs.nixja-scan-deps}/bin/nixja-scan-deps";
-                };
-
-                nixja-task = {
-                    type = "app";
-                    program = "${pkgs.nixja-task}/bin/nixja-task";
-                };
-            });
-
-            checks = forAllSystems (
+            apps = forAllSystems (
                 pkgs:
-                import ./nix/tests { inherit pkgs; }
-                // (nixosTestsFor pkgs).checks
+                (nixosTestsFor pkgs).apps
+                // {
+                    default = {
+                        type = "app";
+                        program = "${pkgs.nixja}/bin/nixja";
+                    };
+
+                    nixja = {
+                        type = "app";
+                        program = "${pkgs.nixja}/bin/nixja";
+                    };
+
+                    nixja-scan-deps = {
+                        type = "app";
+                        program = "${pkgs.nixja-scan-deps}/bin/nixja-scan-deps";
+                    };
+
+                    nixja-task = {
+                        type = "app";
+                        program = "${pkgs.nixja-task}/bin/nixja-task";
+                    };
+                }
             );
+
+            checks = forAllSystems (pkgs: (nixosTestsFor pkgs).checks);
 
             devShells = forAllSystems (
                 pkgs:
