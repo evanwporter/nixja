@@ -1,5 +1,4 @@
 { self }:
-
 final: prev: {
     nix = prev.nixVersions.nix_2_36;
     tree-sitter-bash = import ./pkgs/tree-sitter-bash.nix { pkgs = final; };
