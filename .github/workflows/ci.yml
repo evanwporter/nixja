@@ -35,7 +35,7 @@ jobs:
                   nix flake check --no-build
                   nix build -L .#nixja
 
-    nixos-tests:
+    example-tests:
         needs: build
         runs-on: ubuntu-latest
         strategy:
@@ -49,6 +49,11 @@ jobs:
                         shared-lib,
                         run-script,
                         dynamic-deps,
+                        generated-header,
+                        generated-tool,
+                        fmt-lib,
+                        fmt-pch,
+                        phony,
                     ]
         steps:
             - uses: actions/checkout@v6
@@ -66,7 +71,5 @@ jobs:
                   primary-key: nixja-single-user-${{ runner.os }}-${{ github.sha }}
                   save: false
                   fail-on: primary-key.not-restored
-            - name: Allow the test driver to use KVM
-              run: sudo chmod a+rw /dev/kvm
-            - name: Run NixOS integration test
-              run: nix build -L ".#checks.x86_64-linux.nixos-test-nix-build-${{ matrix.test }}"
+            - name: Build and check example
+              run: nix build -L ".#checks.x86_64-linux.example-${{ matrix.test }}"
