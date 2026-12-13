@@ -109,20 +109,3 @@ Nix-Ninja was a major inspiration for this project, so I thought it'd be good to
 <!-- ## TO THINK ABOUT -->
 <!---->
 <!-- Idk what will happen if ninja writes the output files outside of the ./ directory -->
-
-## Nix builders and examples
-
-The default overlay provides `mkMesonPackage` and `mkCMakePackage` for
-projects that generate Ninja files. Each returns a derivation that emits a
-Nix derivation; its `target` attribute refers to the dynamically built result.
-For example, with the experimental features and `builder-rpc-v0` enabled as
-above, build the imported Meson hello example with:
-
-```shell
-nix build .#example-hello
-./result/build/main
-```
-
-The flake checks include CMake and Meson fixture builds and, on Linux, NixOS
-VM tests for the imported examples. Dynamic derivation checks require a Nix
-builder that supports `builder-rpc-v0`.
