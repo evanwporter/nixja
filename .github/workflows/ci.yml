@@ -52,6 +52,8 @@ jobs:
                     - example-fmt-lib
                     - example-fmt-pch
                     - example-phony
+                    # - test-ninja
+                    - test-nix
         steps:
             - uses: actions/checkout@v6
 

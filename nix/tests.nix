@@ -61,6 +61,15 @@
                         touch "$out"
                     ''
                 )
-            ) examples;
+            ) examples // {
+                test-nix = pkgs.runCommand "nixja-test-nix-check" {
+                    built = pkgs.test-nix.target;
+                } ''
+                    "$built/build/nix" --version > actual
+                    printf '%s\n' ${lib.escapeShellArg "nix (Nix) ${pkgs.nix.version}"} > expected
+                    cmp expected actual
+                    touch "$out"
+                '';
+            };
         };
 }
