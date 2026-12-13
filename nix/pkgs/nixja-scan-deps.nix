@@ -1,11 +1,11 @@
 {
     pkgs,
-    self,
+    nixja-src,
 }:
 pkgs.stdenv.mkDerivation {
     name = "nixja-scan-deps";
 
-    src = self;
+    src = nixja-src;
 
     nativeBuildInputs = pkgs.corePackages ++ [
         pkgs.cmake

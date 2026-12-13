@@ -1,10 +1,10 @@
 {
     pkgs,
-    self,
+    nixja-src,
 }:
 pkgs.stdenv.mkDerivation {
     name = "nixja-task";
-    src = self;
+    src = nixja-src;
 
     nativeBuildInputs = pkgs.corePackages ++ [
         pkgs.cmake

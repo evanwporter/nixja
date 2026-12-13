@@ -1,6 +1,20 @@
 { self, inputs, ... }:
 {
-    flake.overlays.internal = final: prev: {
+    flake.overlays.internal =
+        let
+            nixja-src = inputs.nixpkgs.lib.fileset.toSource {
+                root = ../.;
+                fileset = inputs.nixpkgs.lib.fileset.unions [
+                    ../src
+                    ../CMakeLists.txt
+                    ../VERSION
+                    ../cmake/toolchain.cmake
+                    ../external/expected_fs.hpp
+                    ../external/clang-scan-deps
+                ];
+            };
+        in
+        final: prev: {
         nix = prev.nixVersions.nix_2_36;
         tree-sitter-bash = import ./pkgs/tree-sitter-bash.nix { pkgs = final; };
 
@@ -104,19 +118,19 @@
         # Builder for a single scanned Ninja edge.
         nixja-task = import ./pkgs/nixja-task.nix {
             pkgs = final;
-            inherit self;
+            inherit nixja-src;
         };
 
         # C++ dependency scanner
         nixja-scan-deps = import ./pkgs/nixja-scan-deps.nix {
             pkgs = final;
-            inherit self;
+            inherit nixja-src;
         };
 
         # C++ driver
         nixja = import ./pkgs/nixja.nix {
             pkgs = final;
-            inherit self;
+            inherit nixja-src;
         };
     };
 
