@@ -27,6 +27,7 @@
                 };
 
             nixosTestsFor = pkgs: import ./nix/nixos { inherit self pkgs; };
+            outputsFor = pkgs: import ./nix/flake/packages.nix { inherit pkgs tree-sitter-bash nixja-upstream; };
 
             forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f (pkgsFor system));
 
@@ -50,30 +51,11 @@
 
             pkgs = pkgsFor;
 
-            packages = forAllSystems (pkgs: {
-                default = pkgs.nixja;
-                nixja = pkgs.nixja;
-                nixja-scan-deps = pkgs.nixja-scan-deps;
-                nixja-task = pkgs.nixja-task;
-                libninja = pkgs.libninja;
-                libpatchelf = pkgs.libpatchelf;
-            });
+            packages = forAllSystems (pkgs: (outputsFor pkgs).packages);
 
             legacyPackages = forAllSystems (
                 pkgs:
-                nixpkgs.lib.optionalAttrs (builtins ? outputOf) {
-                    example-hello = pkgs.example-hello.target;
-                    example-header = pkgs.example-header.target;
-                    example-multi-source = pkgs.example-multi-source.target;
-                    example-shared-lib = pkgs.example-shared-lib.target;
-                    example-run-script = pkgs.example-run-script.target;
-                    example-dynamic-deps = pkgs.example-dynamic-deps.target;
-                    example-generated-header = pkgs.example-generated-header.target;
-                    example-generated-tool = pkgs.example-generated-tool.target;
-                    example-fmt-lib = pkgs.example-fmt-lib.target;
-                    example-fmt-pch = pkgs.example-fmt-pch.target;
-                    example-phony = pkgs.example-phony.target;
-                }
+                (outputsFor pkgs).legacyPackages
                 // (nixosTestsFor pkgs).legacyPackages
             );
 
@@ -105,73 +87,6 @@
 
             checks = forAllSystems (pkgs: (nixosTestsFor pkgs).checks);
 
-            devShells = forAllSystems (
-                pkgs:
-                let
-                    llvmPkgs = pkgs.llvmPackages_22;
-                in
-                {
-                    default =
-                        (pkgs.mkShell.override {
-                            stdenv = llvmPkgs.stdenv;
-                        })
-                            {
-                                packages =
-                                    pkgs.corePackages
-                                    ++ (
-                                        with pkgs;
-                                        [
-                                            # C++ development
-                                            cmake
-                                            meson
-                                            ninja
-                                            nlohmann_json
-                                            pkg-config
-                                            fmt
-                                            argparse
-                                            libninja
-                                            libpatchelf
-                                            spdlog
-                                            gtest
-                                            tree-sitter
-                                            (tree-sitter-bash pkgs)
-                                            muon
-
-                                            # Nix
-                                            nix
-                                            boost # https://github.com/NixOS/nix/issues/13782
-
-                                            # Utilities
-                                            bear
-                                            gnumake
-                                            jq
-
-                                            # Python
-                                            uv
-                                            python313
-                                            python3Packages.pytest
-
-                                            vhs
-                                            nixja-upstream.packages.${pkgs.stdenv.hostPlatform.system}.default
-
-                                            (writeShellScriptBin "nds" ''
-                                                exec ${nix}/bin/nix derivation show "$@"
-                                            '')
-                                        ]
-                                        ++ (with llvmPkgs; [
-                                            llvm
-                                            clang
-                                            clang-tools
-                                        ])
-                                    );
-
-                                shellHook = ''
-                                    								export Clang_DIR="${llvmPkgs.clang-unwrapped.dev}/lib/cmake/clang"
-                                    								export UV_PYTHON_DOWNLOADS=never
-                                    								export UV_PYTHON="${pkgs.python313}/bin/python3"
-                                '';
-                            };
-                }
-            );
+            devShells = forAllSystems (pkgs: (outputsFor pkgs).devShells);
         };
 }
