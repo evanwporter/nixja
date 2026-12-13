@@ -1,4 +1,5 @@
 { self, tree-sitter-bash }:
+
 final: prev: {
     nix = prev.nixVersions.nix_2_36;
     libninja = import ./pkgs/libninja.nix {
@@ -11,6 +12,7 @@ final: prev: {
     };
     mkMesonPackage = final.callPackage ./pkgs/mkMesonPackage { };
     mkCMakePackage = final.callPackage ./pkgs/mkCMakePackage { };
+    mkNinjaPackage = final.callPackage ./pkgs/mkNinjaPackage { };
 
     example-hello = final.mkMesonPackage {
         name = "example-hello";
@@ -45,6 +47,35 @@ final: prev: {
         target = "main";
         nativeBuildInputs = [ final.pkg-config ];
         buildInputs = [ final.nlohmann_json ];
+    };
+
+    example-generated-header = final.mkMesonPackage {
+        name = "example-generated-header";
+        src = ./examples/generated-header;
+        target = "main";
+    };
+    example-generated-tool = final.mkCMakePackage {
+        name = "example-generated-tool";
+        src = ./examples/generated-tool;
+        target = "main";
+    };
+    example-fmt-lib = final.mkMesonPackage {
+        name = "example-fmt-lib";
+        src = ./examples/fmt-lib;
+        target = "hello";
+        nativeBuildInputs = [ final.pkg-config ];
+        buildInputs = [ final.fmt ];
+    };
+    example-fmt-pch = final.mkCMakePackage {
+        name = "example-fmt-pch";
+        src = ./examples/fmt-pch;
+        target = "hello";
+        buildInputs = [ final.fmt ];
+    };
+    example-phony = final.mkNinjaPackage {
+        name = "example-phony";
+        src = ./examples/phony;
+        target = "all";
     };
 
     corePackages = with final; [

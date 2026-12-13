@@ -68,6 +68,11 @@
                     example-shared-lib = pkgs.example-shared-lib.target;
                     example-run-script = pkgs.example-run-script.target;
                     example-dynamic-deps = pkgs.example-dynamic-deps.target;
+                    example-generated-header = pkgs.example-generated-header.target;
+                    example-generated-tool = pkgs.example-generated-tool.target;
+                    example-fmt-lib = pkgs.example-fmt-lib.target;
+                    example-fmt-pch = pkgs.example-fmt-pch.target;
+                    example-phony = pkgs.example-phony.target;
                 }
                 // (nixosTestsFor pkgs).legacyPackages
             );
