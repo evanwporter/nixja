@@ -1,7 +1,6 @@
 {
     pkgs,
     self,
-    tree-sitter-bash,
 }:
 pkgs.stdenv.mkDerivation {
     name = "nixja-task";
@@ -25,7 +24,7 @@ pkgs.stdenv.mkDerivation {
         pkgs.llvmPackages_22.clang
         pkgs.llvmPackages_22.clang-unwrapped
         pkgs.tree-sitter
-        (tree-sitter-bash pkgs)
+        pkgs.tree-sitter-bash
     ];
 
     buildFlags = [ "nixja-task" ];

@@ -1,7 +1,6 @@
 {
     pkgs,
     self,
-    tree-sitter-bash,
 }:
 pkgs.stdenv.mkDerivation {
     name = "nixja";
@@ -27,7 +26,7 @@ pkgs.stdenv.mkDerivation {
         llvmPackages_22.clang
         llvmPackages_22.clang-unwrapped
         tree-sitter
-        (tree-sitter-bash pkgs)
+        tree-sitter-bash
     ];
 
     buildFlags = [ "nixja" ];

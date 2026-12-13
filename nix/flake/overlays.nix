@@ -1,7 +1,8 @@
-{ self, tree-sitter-bash }:
+{ self }:
 
 final: prev: {
     nix = prev.nixVersions.nix_2_36;
+    tree-sitter-bash = import ./pkgs/tree-sitter-bash.nix { pkgs = final; };
 
     libninja = import ./pkgs/libninja.nix {
         pkgs = final;
@@ -103,18 +104,18 @@ final: prev: {
     # Builder for a single scanned Ninja edge.
     nixja-task = import ./pkgs/nixja-task.nix {
         pkgs = final;
-        inherit self tree-sitter-bash;
+        inherit self;
     };
 
     # C++ dependency scanner
     nixja-scan-deps = import ./pkgs/nixja-scan-deps.nix {
         pkgs = final;
-        inherit self tree-sitter-bash;
+        inherit self;
     };
 
     # C++ driver
     nixja = import ./pkgs/nixja.nix {
         pkgs = final;
-        inherit self tree-sitter-bash;
+        inherit self;
     };
 }

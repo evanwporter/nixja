@@ -1,6 +1,1 @@
-{
-    imports = [
-        ./flake
-        ./nixos
-    ];
-}
+{ imports = [ ./flake ]; }
