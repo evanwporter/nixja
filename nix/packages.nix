@@ -10,8 +10,6 @@
                 nixja
                 nixja-scan-deps
                 nixja-task
-                libninja
-                libpatchelf
                 ;
         };
 
@@ -27,6 +25,7 @@
             nixja-scan-deps = {
                 type = "app";
                 program = "${pkgs.nixja-scan-deps}/bin/nixja-scan-deps";
+                description = "Wrapper over clang-scan-deps. Responsible for discovering the dependencies of every C++ source file.";
             };
             nixja-task = {
                 type = "app";
