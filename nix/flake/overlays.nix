@@ -2,6 +2,7 @@
 
 final: prev: {
     nix = prev.nixVersions.nix_2_36;
+
     libninja = import ./pkgs/libninja.nix {
         pkgs = final;
         ninja = prev.ninja;
