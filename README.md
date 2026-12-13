@@ -120,7 +120,7 @@ above, build the imported Meson hello example with:
 
 ```shell
 nix build .#example-hello
-./result/build/hello
+./result/build/main
 ```
 
 The flake checks include CMake and Meson fixture builds and, on Linux, NixOS

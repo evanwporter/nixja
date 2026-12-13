@@ -19,13 +19,13 @@
         example-hello = final.mkMesonPackage {
             name = "example-hello";
             src = self.outPath + "/tests/data/hello";
-            target = "hello";
+            target = "main";
         };
 
         example-header = final.mkMesonPackage {
             name = "example-header";
             src = self.outPath + "/tests/data/header";
-            target = "hello";
+            target = "main";
             nativeBuildInputs = [ final.pkg-config ];
             buildInputs = [ final.nlohmann_json ];
         };
@@ -71,7 +71,7 @@
         example-fmt-lib = final.mkMesonPackage {
             name = "example-fmt-lib";
             src = self.outPath + "/tests/data/fmt-lib";
-            target = "hello";
+            target = "main";
             nativeBuildInputs = [ final.pkg-config ];
             buildInputs = [ final.fmt ];
         };
@@ -79,7 +79,7 @@
         example-fmt-pch = final.mkCMakePackage {
             name = "example-fmt-pch";
             src = self.outPath + "/tests/data/fmt-pch";
-            target = "hello";
+            target = "main";
             buildInputs = [ final.fmt ];
         };
 
