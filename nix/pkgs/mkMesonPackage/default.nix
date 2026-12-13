@@ -49,7 +49,12 @@ let
 
             requiredSystemFeatures = [ "builder-rpc-v0" ];
 
-            phases = [ "unpackPhase" "patchPhase" "configurePhase" "buildPhase" ];
+            phases = [
+                "unpackPhase"
+                "patchPhase"
+                "configurePhase"
+                "buildPhase"
+            ];
 
             preConfigure = (args'.preConfigure or "") + ''
                 nixjaSourceRoot="$PWD"
