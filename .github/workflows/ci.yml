@@ -70,6 +70,4 @@ jobs:
             - name: Allow the test driver to use KVM
               run: sudo chmod a+rw /dev/kvm
             - name: Run NixOS integration test
-              env:
-                  TEST: ${{ matrix.test }}
-              run: nix build -L ".#checks.x86_64-linux.nixos-test-nix-build-$TEST"
+              run: nix build -L ".#checks.x86_64-linux.nixos-test-nix-build-${{ matrix.test }}"
