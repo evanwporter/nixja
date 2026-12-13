@@ -1,4 +1,4 @@
-{ self, inputs }:
+{ self, inputs, ... }:
 {
     flake.overlays.internal = final: prev: {
         nix = prev.nixVersions.nix_2_36;
