@@ -8,7 +8,10 @@ let
         };
 in
 {
-    imports = [ ./packages.nix ];
+    imports = [
+        ./packages.nix
+        ./devshell.nix
+    ];
     flake.overlays.default = import ./overlays.nix { inherit self; };
     flake.pkgs = pkgsFor;
     perSystem = { system, ... }: {
