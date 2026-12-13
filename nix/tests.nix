@@ -81,7 +81,7 @@
                                 built = pkgs.test-nix.target;
                             }
                             ''
-                                "$built/build/nix" --version > actual
+                                "$built/src/nix/build/nix" --version > actual
                                 printf '%s\n' ${lib.escapeShellArg "nix (Nix) ${pkgs.nix.version}"} > expected
                                 cmp expected actual
                                 touch "$out"

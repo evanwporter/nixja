@@ -57,7 +57,7 @@ let
             ];
 
             preConfigure = (args'.preConfigure or "") + ''
-                nixjaSourceRoot="$PWD"
+                nixjaSourceRoot="''${nixjaSourceRoot:-$PWD}"
                 export NIX_CONFIG="extra-experimental-features = nix-command ca-derivations dynamic-derivations"
             '';
 
