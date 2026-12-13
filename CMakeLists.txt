@@ -23,7 +23,30 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(TREE_SITTER REQUIRED IMPORTED_TARGET tree-sitter)
 pkg_check_modules(TREE_SITTER_BASH REQUIRED IMPORTED_TARGET tree-sitter-bash)
 
-include("${CMAKE_SOURCE_DIR}/cmake/toolchain.cmake")
+find_package(nlohmann_json CONFIG REQUIRED)
+find_package(fmt CONFIG REQUIRED)
+find_package(spdlog CONFIG REQUIRED)
+pkg_check_modules(NIX_STORE REQUIRED IMPORTED_TARGET nix-store)
+
+find_path(NINJA_INCLUDE_DIR NAMES ninja/state.h REQUIRED)
+find_library(NINJA_LIBRARY NAMES ninja REQUIRED)
+find_path(PATCHELF_INCLUDE_DIR NAMES libpatchelf.h REQUIRED)
+find_library(PATCHELF_LIBRARY NAMES patchelf REQUIRED)
+
+add_library(libninja STATIC IMPORTED)
+set_target_properties(libninja PROPERTIES
+    IMPORTED_LOCATION "${NINJA_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${NINJA_INCLUDE_DIR}/ninja")
+add_library(libpatchelf STATIC IMPORTED)
+set_target_properties(libpatchelf PROPERTIES
+    IMPORTED_LOCATION "${PATCHELF_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${PATCHELF_INCLUDE_DIR}")
+add_library(expected_fs INTERFACE)
+add_library(expected_fs::expected_fs ALIAS expected_fs)
+target_include_directories(expected_fs INTERFACE "${CMAKE_SOURCE_DIR}/external")
+
+set(nixjaScanDeps "./nixja-scan-deps" CACHE STRING "Path to nixja-scan-deps")
+set(nixjaTask "./nixja-task" CACHE STRING "Path to nixja-task")
 
 set(NIXJA_BUILD_COMPONENT "all" CACHE STRING "Component to build (all, nixja, nixja-scan-deps, or nixja-task)")
 set_property(CACHE NIXJA_BUILD_COMPONENT PROPERTY STRINGS all nixja nixja-scan-deps nixja-task)

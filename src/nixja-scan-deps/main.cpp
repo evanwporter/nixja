@@ -239,16 +239,6 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             // HACK: add calculated path to nixja-task to input srcs
             inputSrcs.push_back(fs::path(store->printStorePath(task_store_path)).filename().string());
 
-            /// HACK: We add each library `nixja-task` needs to the derivations input srcs
-            /// This is unnecessary when we build through nix
-            for (const auto& path : {
-                     NIX_STORE_PACKAGE_PATH,
-                     NIX_UTIL_PACKAGE_PATH,
-                     FMT_PACKAGE_PATH,
-                     SPDLOG_PACKAGE_PATH,
-                     CC_PACKAGE_PATH })
-                inputSrcs.push_back(fs::path(path).filename().string());
-
             // Add each system dependency to the derivations input.srcs. These are files located
             // in the nix store
             for (const auto& path : deps.store)

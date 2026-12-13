@@ -483,11 +483,6 @@ Result<void> create_derivation(
 
     inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
     inputSrcs.push_back(nixja_task_path.parent_path().parent_path().filename().string());
-    inputSrcs.push_back(fs::path(NIX_STORE_PACKAGE_PATH).filename().string());
-    inputSrcs.push_back(fs::path(NIX_UTIL_PACKAGE_PATH).filename().string());
-    inputSrcs.push_back(fs::path(FMT_PACKAGE_PATH).filename().string());
-    inputSrcs.push_back(fs::path(SPDLOG_PACKAGE_PATH).filename().string());
-    inputSrcs.push_back(fs::path(CC_PACKAGE_PATH).filename().string());
 
     const std::vector<const Edge*> edges = batch.empty() ? std::vector<const Edge*> { edge } : batch;
     // Collect input derivations.

@@ -13,7 +13,6 @@
                             component
                             ../CMakeLists.txt
                             ../VERSION
-                            ../cmake/toolchain.cmake
                         ]
                         ++ extra
                     );
