@@ -27,7 +27,8 @@
                 };
 
             nixosTestsFor = pkgs: import ./nix/nixos { inherit self pkgs; };
-            outputsFor = pkgs: import ./nix/flake/packages.nix { inherit pkgs tree-sitter-bash nixja-upstream; };
+            outputsFor =
+                pkgs: import ./nix/flake/packages.nix { inherit pkgs tree-sitter-bash nixja-upstream; };
 
             forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f (pkgsFor system));
 
@@ -54,9 +55,7 @@
             packages = forAllSystems (pkgs: (outputsFor pkgs).packages);
 
             legacyPackages = forAllSystems (
-                pkgs:
-                (outputsFor pkgs).legacyPackages
-                // (nixosTestsFor pkgs).legacyPackages
+                pkgs: (outputsFor pkgs).legacyPackages // (nixosTestsFor pkgs).legacyPackages
             );
 
             apps = forAllSystems (
