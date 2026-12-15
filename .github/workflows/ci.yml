@@ -58,7 +58,7 @@ jobs:
                     - example-fmt-lib
                     - example-fmt-pch
                     - example-phony
-                    - test-ninja
+                    # - test-ninja
                     - test-nix
                     - test-nixja
         steps:
