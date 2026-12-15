@@ -528,6 +528,8 @@ Result<void> process_static_edge(
     const BuildContext& ctx,
     const std::string& source_store_path,
     std::vector<Derivation>& edge_map) {
+
+    // TODO: Inline the following:
     const auto& store = ctx.store;
     const auto& source_root = ctx.source_root;
     const auto& build_root = ctx.build_root;
@@ -615,6 +617,8 @@ Result<void> process_compilation_edge(
     const BuildContext& ctx,
     const std::string& source_store_path,
     std::vector<Derivation>& edge_map) {
+
+    // TODO: Inline
     const auto& store = ctx.store;
     const auto& source_root = ctx.source_root;
     const auto& build_relative = ctx.build_relative;
