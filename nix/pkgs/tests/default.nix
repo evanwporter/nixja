@@ -43,6 +43,12 @@
         target = "main";
     };
 
+    example-cd-script = final.mkCMakePackage {
+        name = "example-cd-script";
+        src = self.outPath + "/tests/data/cd-script";
+        target = "main";
+    };
+
     example-dynamic-deps = final.mkMesonPackage {
         name = "example-dynamic-deps";
         src = self.outPath + "/tests/data/dynamic-deps";

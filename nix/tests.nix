@@ -22,6 +22,9 @@
                 run-script = {
                     expected = "Hello run-script example!";
                 };
+                cd-script = {
+                    expected = "Hello cd-script example!";
+                };
                 dynamic-deps = {
                     expected = "Hello dynamic-deps example!";
                 };

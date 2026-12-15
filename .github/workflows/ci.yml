@@ -52,6 +52,7 @@ jobs:
                     - example-multi-source
                     - example-shared-lib
                     - example-run-script
+                    - example-cd-script
                     - example-dynamic-deps
                     - example-generated-header
                     - example-generated-tool

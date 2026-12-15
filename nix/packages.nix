@@ -43,6 +43,7 @@
             example-multi-source = pkgs.example-multi-source.target;
             example-shared-lib = pkgs.example-shared-lib.target;
             example-run-script = pkgs.example-run-script.target;
+            example-cd-script = pkgs.example-cd-script.target;
             example-dynamic-deps = pkgs.example-dynamic-deps.target;
             example-generated-header = pkgs.example-generated-header.target;
             example-generated-tool = pkgs.example-generated-tool.target;
