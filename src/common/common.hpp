@@ -128,6 +128,11 @@ struct TaskSpec {
 
     std::vector<std::filesystem::path> outputs;
 
+    /// Absolute source root. Inputs are linked under it, and the command runs
+    /// from `source_root / build_relative`. nixja always runs inside a
+    /// derivation, so this path is identical in every nested sandbox.
+    std::filesystem::path source_root;
+
     /// The relative build directory which command is run from
     std::filesystem::path build_relative = ".";
 

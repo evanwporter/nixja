@@ -237,10 +237,11 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         outputs += shell_quote(output.string()) + " ";
 
     return fmt::format(
-        "{} -i {} -o {} -C {}{}{} -- {}",
+        "{} -i {} -o {} -S {} -C {}{}{} -- {}",
         shell_quote(task_command.string()),
         inputs,
         outputs,
+        shell_quote(spec.source_root.string()),
         shell_quote(spec.build_relative.string()),
         spec.phony ? " --phony" : "",
         spec.description.empty() ? "" : fmt::format(" -d {}", shell_quote(spec.description)),

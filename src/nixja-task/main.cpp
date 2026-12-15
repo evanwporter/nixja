@@ -39,20 +39,20 @@ Result<StoreFile> parseStoreFile(const std::string& input) {
 // TODO: This can be made simpler
 
 /**
- * @brief Links all the necessary files from the nix store to the path under $NIX_BUILD_TOP.
+ * @brief Links all the necessary files from the nix store to the path under source_root.
  *
  * @param inputs List of inputs parsed from the command line args.
- * @param nix_build_top Absolute path of $NIX_BUILD_TOP
+ * @param source_root Absolute source root; identical at every derivation layer
  * @return Success or an error if derivation creation fails.
  */
 Result<void> linkPhase(
     const std::vector<StoreFile>& inputs,
-    const fs::path& nix_build_top,
+    const fs::path& source_root,
     const fs::path& build_relative) {
 
-    TRY_EC(fs::create_directories(nix_build_top));
+    TRY_EC(fs::create_directories(source_root));
     for (const auto& store_file : inputs) {
-        const auto destination = nix_build_top / store_file.file_relative;
+        const auto destination = source_root / store_file.file_relative;
         TRY_EC(fs::create_directories(destination.parent_path()));
         // Inputs produced by an earlier edge replace a source-tree symlink at
         // the same location.
@@ -60,7 +60,7 @@ Result<void> linkPhase(
         TRY_EC(fs::create_symlink(store_file.source_store_path, destination));
     }
 
-    TRY_EC(fs::create_directories(nix_build_top / build_relative));
+    TRY_EC(fs::create_directories(source_root / build_relative));
 
     return { };
 }
@@ -69,12 +69,12 @@ Result<void> linkPhase(
 Result<void> buildPhase(
     const std::vector<StoreFile>& inputs,
     const std::vector<fs::path> outputs,
-    const fs::path& nix_build_top,
+    const fs::path& source_root,
     const fs::path& build_relative,
     const std::string& description,
     const std::string& command) {
     // cd into the build directory
-    TRY_EC(fs::current_path(nix_build_top / build_relative));
+    TRY_EC(fs::current_path(source_root / build_relative));
 
     // Create the output directories
     for (const auto& output : outputs) {
@@ -198,6 +198,7 @@ Result<void> installPhonyOutputs(
 Result<void> nixja_task(
     const std::vector<std::string>& inputs,
     const std::vector<fs::path>& outputs,
+    const fs::path& source_root,
     const fs::path& build_relative,
     const std::string& command,
     const std::string& description,
@@ -224,14 +225,18 @@ Result<void> nixja_task(
     if (!nix_build_top_env)
         return Err("[nixja-task] NIX_BUILD_TOP is not set. Are you in a derivation?\n");
 
-    const fs::path nix_build_top = nix_build_top_env;
-    spdlog::debug("Build root: {}", nix_build_top.string());
+    // nixja always runs inside a derivation, so the source root is the same
+    // absolute path at every layer. Inputs are reconstructed there rather than
+    // directly under $NIX_BUILD_TOP.
+    if (!source_root.is_absolute())
+        return Err("[nixja-task] Source root must be an absolute path (-S): {}", source_root.string());
+    spdlog::debug("Source root: {}", source_root.string());
 
     spdlog::debug("Starting link phase");
-    TRY(linkPhase(store_files, nix_build_top, build_relative));
+    TRY(linkPhase(store_files, source_root, build_relative));
 
     spdlog::debug("Starting build phase");
-    TRY(buildPhase(store_files, outputs, nix_build_top, build_relative, description, command));
+    TRY(buildPhase(store_files, outputs, source_root, build_relative, description, command));
     spdlog::debug("Starting fixup phase");
     TRY(fixupPhase(store_files, outputs));
 
@@ -256,6 +261,8 @@ int main(int argc, char* argv[]) {
 
     /// The Ninja working directory relative to project_root.
     fs::path build_relative = ".";
+    /// Absolute source root that inputs are linked under.
+    fs::path source_root;
     bool phony = false;
 
     for (int i = 1; i < argc; ++i) {
@@ -269,6 +276,12 @@ int main(int argc, char* argv[]) {
             current_list = &inputs;
         } else if (arg == "-o") {
             current_list = &outputs;
+        } else if (arg == "-S") {
+            if (i + 1 >= argc) {
+                std::cerr << "Missing value for -S\n";
+                return 1;
+            }
+            source_root = argv[++i];
         } else if (arg == "-C") {
             if (i + 1 >= argc) {
                 std::cerr << "Missing value for -C\n";
@@ -303,6 +316,7 @@ int main(int argc, char* argv[]) {
     const auto result = nixja_task(
         inputs,
         output_paths,
+        source_root,
         build_relative,
         command,
         description,

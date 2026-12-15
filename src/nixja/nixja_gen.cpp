@@ -563,6 +563,7 @@ Result<void> process_static_edge(
     for (const auto& path : processed.outputs)
         if (std::find(task_spec.outputs.begin(), task_spec.outputs.end(), path) == task_spec.outputs.end())
             task_spec.outputs.push_back(path);
+    task_spec.source_root = source_root;
     task_spec.build_relative = build_relative;
     task_spec.command = processed.command.command;
 
@@ -625,16 +626,21 @@ Result<void> process_compilation_edge(
     // TODO: don't use a set
     std::set<std::pair<fs::path, fs::path>> staged_inputs;
 
+    /// nixja always runs inside a derivation, so `source_root` is a path that
+    /// also exists (and is writable) in this nested sandbox. Reconstruct the
+    /// source tree at that exact path so the compilation database, scanner and
+    /// tasks all agree on one absolute root.
     std::string linkPhase = fmt::format(
-        "mkdir -p \"$NIX_BUILD_TOP\"; (cd {0}; "
+        "mkdir -p \"{1}\"; (cd {0}; "
         /// Visit every directory and creates the same directory tree
-        /// under $NIX_BUILD_TOP.Those directories are real and writable.
-        "find . -type d -exec mkdir -p \"$NIX_BUILD_TOP/{{}}\" \\; ; "
+        /// under source_root. Those directories are real and writable.
+        "find . -type d -exec mkdir -p \"{1}/{{}}\" \\; ; "
         /// Visits every non directory—regular files and symlinks and creates
-        /// a symlink at the matching path under $NIX_BUILD_TOP, pointing back
+        /// a symlink at the matching path under source_root, pointing back
         /// to the immutable source-store file.
-        "find . ! -type d -exec ln -s \"{0}/{{}}\" \"$NIX_BUILD_TOP/{{}}\" \\;); ",
-        source_store_path);
+        "find . ! -type d -exec ln -s \"{0}/{{}}\" \"{1}/{{}}\" \\;); ",
+        source_store_path,
+        source_root.string());
     for (const Edge* edge : edges) {
         if (edge->inputs_.empty() || edge->outputs_.empty())
             return Err("Compilation edge {} has no input or output", edge->id_);
@@ -671,9 +677,10 @@ Result<void> process_compilation_edge(
 
             linkPhase += fmt::format(
                 // create all the directories up to destination path
-                "mkdir -p \"$NIX_BUILD_TOP/{}\"\n"
+                "mkdir -p \"{0}/{1}\"\n"
                 // -sfn ensures that ln doesn't fail if the destination already exists
-                "ln -sfn \"{}\" \"$NIX_BUILD_TOP/{}\"\n",
+                "ln -sfn \"{2}\" \"{0}/{3}\"\n",
+                source_root.string(),
                 destination.parent_path().string(),
                 reference.string(),
                 destination.string());
@@ -710,7 +717,8 @@ Result<void> process_compilation_edge(
         .name = "compile-scan-batch",
         .storeNamePrefix = "nixja-gen",
         .linkPhase = linkPhase,
-        .buildPhase = fmt::format("{} -C {} '{}'", NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path),
+        // nixja-scan-deps takes its source root from the working directory.
+        .buildPhase = fmt::format("cd \"{}\"; {} -C {} '{}'", source_root.string(), NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path),
         .outputMethod = "text",
         .submitOutputs = true,
         .outputs = outputs,

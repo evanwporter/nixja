@@ -109,6 +109,11 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
 
         json scan_database = database;
 
+        const char* nix_build_top_env = std::getenv("NIX_BUILD_TOP");
+        if (!nix_build_top_env)
+            return Err("NIX_BUILD_TOP is not set. Are you in a derivation?");
+        const fs::path nix_build_top = nix_build_top_env;
+
         // HACK: This entire block is unnecessary if we use the nix build
         {
             // Add some stuff to each entry of the database
@@ -122,13 +127,15 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 if (args.empty())
                     return Err("Compilation command is empty");
 
-                // Replace $NIX_BUILD_TOP in each command with the source_root
+                // clang-scan-deps does not expand shell variables. Expand
+                // $NIX_BUILD_TOP to its real value, which is the same at
+                // every derivation layer.
                 for (auto& arg : args) {
                     std::string expanded(arg);
                     for (const std::string variable : { "${NIX_BUILD_TOP}", "$NIX_BUILD_TOP/" }) {
                         size_t pos = 0;
                         while ((pos = expanded.find(variable, pos)) != std::string::npos) {
-                            const auto replacement = source_root.string() + (variable.back() == '/' ? "/" : "");
+                            const auto replacement = nix_build_top.string() + (variable.back() == '/' ? "/" : "");
                             expanded.replace(pos, variable.size(), replacement);
                             pos += replacement.size();
                         }
@@ -220,8 +227,9 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
 
             TaskSpec task {
                 // input_files are passed to nixja-task because its needs to link these files to places
-                // under $NIX_BUILD_TOP
+                // under source_root
                 .inputs = input_files,
+                .source_root = source_root,
                 .build_relative = build_relative,
                 .command = entry.at("command").get<std::string>(),
                 .description = entry.at("description").get<std::string>(),
