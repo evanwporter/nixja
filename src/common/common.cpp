@@ -72,9 +72,10 @@ Result<nix::Derivation> buildDerivation(
     const auto clang = TRY(parse_which("clang", store));
 
     const auto find = TRY(parse_which("find", store));
+    const auto sed = TRY(parse_which("sed", store));
 
     const std::string core_path = fmt::format(
-        "{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin",
+        "{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin",
         bash.string(),
         coreutils.string(),
         which.string(),
@@ -82,7 +83,8 @@ Result<nix::Derivation> buildDerivation(
         cxx.string(),
         clang.string(),
         clang_tools.string(),
-        find.string());
+        find.string(),
+        sed.string());
 
     const auto nixjaSrcEnv = std::getenv("NIXJA_SRCS");
 
@@ -118,6 +120,7 @@ Result<nix::Derivation> buildDerivation(
         clang.filename().string(),
         clang_tools.filename().string(),
         find.filename().string(),
+        sed.filename().string(),
     });
 
     for (const auto& input : spec.inputSrcs)
