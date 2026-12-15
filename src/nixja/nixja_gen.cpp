@@ -276,7 +276,7 @@ Result<Command> parseCommand(
         const std::string program(invocation.program);
         const fs::path programPath(program);
 
-        // These are shell builtins, not external programs.
+        // `:` is a no-op
         if (program == "cd" || program == ":")
             continue;
 
