@@ -109,11 +109,6 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
 
         json scan_database = database;
 
-        const char* nix_build_top_env = std::getenv("NIX_BUILD_TOP");
-        if (!nix_build_top_env)
-            return Err("NIX_BUILD_TOP is not set. Are you in a derivation?");
-        const fs::path nix_build_top = nix_build_top_env;
-
         // HACK: This entire block is unnecessary if we use the nix build
         {
             // Add some stuff to each entry of the database
@@ -126,22 +121,6 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 llvm::cl::TokenizeGNUCommandLine(entry.at("command").get<std::string>(), saver, args);
                 if (args.empty())
                     return Err("Compilation command is empty");
-
-                // clang-scan-deps does not expand shell variables. Expand
-                // $NIX_BUILD_TOP to its real value, which is the same at
-                // every derivation layer.
-                for (auto& arg : args) {
-                    std::string expanded(arg);
-                    for (const std::string variable : { "${NIX_BUILD_TOP}", "$NIX_BUILD_TOP/" }) {
-                        size_t pos = 0;
-                        while ((pos = expanded.find(variable, pos)) != std::string::npos) {
-                            const auto replacement = nix_build_top.string() + (variable.back() == '/' ? "/" : "");
-                            expanded.replace(pos, variable.size(), replacement);
-                            pos += replacement.size();
-                        }
-                    }
-                    arg = saver.save(expanded).data();
-                }
 
                 // HACK: This is super hacky
                 // Ideally we set C_INCLUDE_PATH & CXX_INCLUDE_PATH in a wrapper script
