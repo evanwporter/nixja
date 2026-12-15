@@ -321,7 +321,11 @@ Result<Command> parseCommand(
                 // Absolute executable is not in the nix store, but located at a path under source_root.
                 // We need to add it to the nix store.
 
-                const auto imported = TRY(add_input_to_store(path, ctx.store, ctx.source_root, ctx.build_root));
+                const auto imported = TRY(add_input_to_store(
+                    path,
+                    ctx.store,
+                    ctx.source_root,
+                    ctx.build_root));
                 const std::string store_path = imported.source_store_path.string();
 
                 result.inputSrcs.insert(store_path);
