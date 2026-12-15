@@ -29,6 +29,7 @@ struct CommandInvocation {
 };
 
 bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char*> args);
+std::unordered_set<std::string> parseCompileCommand(const std::string& command);
 
 /**
  * @brief Generates a Nix derivation for targets in a Ninja build graph.

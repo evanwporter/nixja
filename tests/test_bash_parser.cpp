@@ -227,13 +227,17 @@ TEST(CommandPreparation, ResolvesExecutablesWithoutRewritingCommands) {
     ASSERT_TRUE(nested.has_value()) << nested.error();
     EXPECT_EQ(nested->command, "cd " + (build / "work").string() + " && ../generator");
 
-    EXPECT_FALSE(parseCommand("../missing", ctx));
+    const auto source_cwd = parseCommand("cd " + root.string() + " && ./generator", ctx);
+    ASSERT_TRUE(source_cwd.has_value()) << source_cwd.error();
+    EXPECT_EQ(source_cwd->command, "cd " + root.string() + " && ./generator");
+
+    EXPECT_TRUE(parseCommand("../missing", ctx));
     const auto generated = parseCommand((build / "bin/tool").string() + " --help", ctx, { "bin/tool" });
     ASSERT_TRUE(generated.has_value()) << generated.error();
     EXPECT_EQ(generated->command, (build / "bin/tool").string() + " --help");
     EXPECT_TRUE(generated->inputSrcs.empty());
     EXPECT_FALSE(parseCommand((build / "bin/other").string(), ctx, { "bin/tool" }));
-    EXPECT_FALSE(parseCommand("../../outside", ctx));
+    EXPECT_TRUE(parseCommand("../../outside", ctx));
     EXPECT_FALSE(parseCommand("echo '", ctx));
     std::filesystem::remove_all(root);
 }

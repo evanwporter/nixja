@@ -291,6 +291,10 @@ Result<Command> parseCommand(
         // Check if programPath is something like ./generated_path or /project/thing/generator.
         // A command like gcc or clang will skip this.
         if (programPath.is_absolute() || programPath.has_parent_path()) {
+            // A preceding cd can change the directory used to resolve a relative
+            // executable. Ninja inputs provide the files needed by the edge.
+            if (!programPath.is_absolute())
+                continue;
             const auto path = TRY(normalize_path(programPath, ctx.source_root, ctx.build_root, ctx.store));
 
             // Check if this program is a ninja generated input (ie: its created by another command)
@@ -303,10 +307,6 @@ Result<Command> parseCommand(
             }
 
             TRY(validate_input_path(path, ctx.source_root, ctx.build_root, ctx.store));
-
-            // Relative executables are already included in the source tree.
-            if (!programPath.is_absolute())
-                continue;
 
             // Absolute executable already in the Nix store.
             if (path.is_absolute()) {
