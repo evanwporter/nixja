@@ -125,8 +125,6 @@ Result<nix::Derivation> buildDerivation(
 
     for (const auto& input : parseEnvList(nixjaSrcEnv)) {
         if (!store->isInStore(input))
-            // TODO: Perhaps replace with a warning and continue statement
-            // TODO: Remove everything but the store path
             return Err("NIXJA_SRCS input is outside the Nix store: {}", input);
         inputSrcs.push_back(input);
     }
