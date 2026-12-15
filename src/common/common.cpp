@@ -125,8 +125,6 @@ Result<nix::Derivation> buildDerivation(
 
     for (const auto& input : parseEnvList(nixjaSrcEnv)) {
         if (!store->isInStore(input))
-            // TODO: Perhaps replace with a warning and continue statement
-            // TODO: Remove everything but the store path
             return Err("NIXJA_SRCS input is outside the Nix store: {}", input);
         inputSrcs.push_back(input);
     }
@@ -237,7 +235,8 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         outputs += shell_quote(output.string()) + " ";
 
     return fmt::format(
-        "{} -i {} -o {} -C {}{}{} -- {}",
+        "mkdir -p {0} && cd {0} && {1} -i {2} -o {3} -C {4}{5}{6} -- {7}",
+        shell_quote(spec.source_root.string()),
         shell_quote(task_command.string()),
         inputs,
         outputs,

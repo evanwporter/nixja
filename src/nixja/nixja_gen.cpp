@@ -86,34 +86,6 @@ struct Derivation {
     std::string output_path;
 };
 
-struct TextEdit {
-    uint32_t start;
-    uint32_t end;
-    std::string replacement;
-};
-
-/// Apply list of TextEdits to a string
-void apply_edits(
-    std::string& source,
-    std::vector<TextEdit>& edits) {
-
-    // reverse sorting since changing the substring sizes at the end
-    // won't mess up the substrings at the beginning
-    std::sort(
-        edits.begin(),
-        edits.end(),
-        [](const auto& a, const auto& b) {
-            return a.start > b.start;
-        });
-
-    for (const auto& edit : edits) {
-        source.replace(
-            edit.start,
-            edit.end - edit.start,
-            edit.replacement);
-    }
-}
-
 // Produced inputs may not exist until their producing edge has run.
 Result<fs::path> normalize_node_input(
     const Node* node,
@@ -131,29 +103,6 @@ Result<fs::path> normalize_node_input(
     else
         TRY(validate_input_path(path, source_root, build_root, store));
     return path;
-}
-
-// CMake may embed source-tree paths in commands executed in the staged tree.
-void rewrite_project_paths(std::string& command, const fs::path& source_root) {
-    const std::string prefix = source_root.string() + "/";
-    std::string rewritten;
-    char quote = 0;
-    for (size_t i = 0; i < command.size();) {
-        if (command.compare(i, prefix.size(), prefix) == 0) {
-            rewritten += quote == '\'' ? "'\"$NIX_BUILD_TOP/\"'" : quote == '"' ? "${NIX_BUILD_TOP}/"
-                                                                                : "\"$NIX_BUILD_TOP/\"";
-            i += prefix.size();
-        } else {
-            const char c = command[i++];
-            rewritten += c;
-            if (c == '\\' && quote != '\'' && i < command.size()) {
-                rewritten += command[i++];
-            } else if ((c == '\'' || c == '"') && (!quote || quote == c)) {
-                quote = quote ? 0 : c;
-            }
-        }
-    }
-    command = std::move(rewritten);
 }
 
 // Dynamic derivation outputs must end in .drv. Keep the Ninja output
@@ -273,10 +222,7 @@ void collect_commands(const TSNode node, const std::string_view source, std::vec
 }
 
 /// Given a generic NINJA command, we parse all the possible NIX STORE paths from it
-/// We also rework the program (the first arg in the command), so that it complies.
-///
-/// For example if the program is an absolute path under source_root, then we add the path
-/// to the store and replace the program with the path from the store.
+/// Local and store executable dependencies are recorded without changing the command.
 /// TODO: Parse the complex shell syntax like program1 && program2
 /// TODO: Rework to flow better & DRY
 Result<Command> parseCommand(
@@ -326,33 +272,12 @@ Result<Command> parseCommand(
         .inputSrcs = { },
     };
 
-    std::vector<TextEdit> edits;
-
     for (const auto& invocation : commands) {
         const std::string program(invocation.program);
         const fs::path programPath(program);
 
-        if (program == "cd") {
-            llvm::BumpPtrAllocator allocator;
-            llvm::StringSaver saver(allocator);
-            llvm::SmallVector<const char*> args;
-            llvm::cl::TokenizeGNUCommandLine(invocation.command, saver, args);
-            if (args.size() == 2) {
-                const fs::path directory(args[1]);
-                if (directory.is_absolute() && is_within(directory.lexically_normal(), ctx.build_root)
-                    && fs::is_directory(directory)) {
-                    const auto relative = directory.lexically_normal().lexically_relative(ctx.source_root).generic_string();
-                    std::string quoted = "\"$NIX_BUILD_TOP/\"'";
-                    for (const char c : relative)
-                        quoted += c == '\'' ? "'\\''" : std::string(1, c);
-                    quoted += "'";
-                    edits.push_back({ invocation.program_offset, invocation.program_offset, "mkdir -p -- " + quoted + " && " });
-                }
-            }
-            continue;
-        }
         // `:` is a no-op
-        if (program == ":")
+        if (program == "cd" || program == ":")
             continue;
 
         // Collect include and library paths for each command.
@@ -374,15 +299,6 @@ Result<Command> parseCommand(
                 // We use validate output path because the path may not exist yet.
                 TRY(validate_output_path(path, ctx.source_root, ctx.build_root, ctx.store));
 
-                // If its an absolute path then it'll look like /home/evan/project/generator.sh.
-                // So we need convert it too $NIX_BUILD_TOP/project/generator.sh
-                if (programPath.is_absolute()) {
-                    std::string quoted_path = "\"$NIX_BUILD_TOP/\"'";
-                    for (const char c : (ctx.build_relative / path).lexically_normal().generic_string())
-                        quoted_path += c == '\'' ? "'\\''" : std::string(1, c);
-                    quoted_path += "'";
-                    edits.push_back({ invocation.program_offset, invocation.program_offset + static_cast<uint32_t>(invocation.program.size()), quoted_path });
-                }
                 continue;
             }
 
@@ -405,16 +321,12 @@ Result<Command> parseCommand(
                 // Absolute executable is not in the nix store, but located at a path under source_root.
                 // We need to add it to the nix store.
 
-                const auto imported = TRY(add_input_to_store(path, ctx.store, ctx.source_root, ctx.build_root));
+                const auto imported = TRY(add_input_to_store(
+                    path,
+                    ctx.store,
+                    ctx.source_root,
+                    ctx.build_root));
                 const std::string store_path = imported.source_store_path.string();
-
-                // We need to replace the program relative path with its path in the nix store.
-                // Queue the replacement rather than immediately modifying the command.
-                edits.push_back({
-                    .start = invocation.program_offset,
-                    .end = invocation.program_offset + static_cast<uint32_t>(invocation.program.size()),
-                    .replacement = store_path,
-                });
 
                 result.inputSrcs.insert(store_path);
             }
@@ -430,10 +342,6 @@ Result<Command> parseCommand(
                 ctx.store->printStorePath(storePath));
         }
     }
-
-    // Apply replacements
-    apply_edits(result.command, edits);
-    rewrite_project_paths(result.command, ctx.source_root);
 
     return result;
 }
@@ -481,16 +389,8 @@ Result<void> create_derivation(
     inputSrcs.push_back(
         fs::path(source_store_path).filename().string());
 
-    /// HACK: This wouldn't be necessary if we used the nix generated binary + wrapper.
-    if (nixja_scan_deps_path.is_absolute())
-        inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
-    if (nixja_task_path.is_absolute())
-        inputSrcs.push_back(nixja_task_path.parent_path().parent_path().filename().string());
-    inputSrcs.push_back(fs::path(NIX_STORE_PACKAGE_PATH).filename().string());
-    inputSrcs.push_back(fs::path(NIX_UTIL_PACKAGE_PATH).filename().string());
-    inputSrcs.push_back(fs::path(FMT_PACKAGE_PATH).filename().string());
-    inputSrcs.push_back(fs::path(SPDLOG_PACKAGE_PATH).filename().string());
-    inputSrcs.push_back(fs::path(CC_PACKAGE_PATH).filename().string());
+    inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
+    inputSrcs.push_back(nixja_task_path.parent_path().parent_path().filename().string());
 
     const std::vector<const Edge*> edges = batch.empty() ? std::vector<const Edge*> { edge } : batch;
     // Collect input derivations.
@@ -628,6 +528,8 @@ Result<void> process_static_edge(
     const BuildContext& ctx,
     const std::string& source_store_path,
     std::vector<Derivation>& edge_map) {
+
+    // TODO: Inline the following:
     const auto& store = ctx.store;
     const auto& source_root = ctx.source_root;
     const auto& build_root = ctx.build_root;
@@ -667,21 +569,11 @@ Result<void> process_static_edge(
     for (const auto& path : processed.outputs)
         if (std::find(task_spec.outputs.begin(), task_spec.outputs.end(), path) == task_spec.outputs.end())
             task_spec.outputs.push_back(path);
+    task_spec.source_root = source_root;
     task_spec.build_relative = build_relative;
     task_spec.command = processed.command.command;
 
-    // HACK: Obtain working NIXJA_TASK_PATH
-    const fs::path configured_task_path = NIXJA_TASK_PATH;
-    const fs::path task_path = configured_task_path.is_absolute()
-        ? configured_task_path
-        : source_root / configured_task_path;
-    const fs::path canonical_task_path = TRY_EC(fs::canonical(task_path));
-    const fs::path task_command = store->isInStore(canonical_task_path.string())
-        ? canonical_task_path
-        : fs::path(store->printStorePath(store->addToStore(
-              nixja_store_name("nixja-task", "nixja-gen"),
-              nix::makeFSSourceAccessor(canonical_task_path),
-              nix::ContentAddressMethod::Raw::NixArchive)));
+    const fs::path task_command = NIXJA_TASK_PATH;
     const auto [task_store_path, _] = store->toStorePath(task_command.string());
 
     const auto buildPhase = make_task_command(task_spec, task_command);
@@ -725,6 +617,8 @@ Result<void> process_compilation_edge(
     const BuildContext& ctx,
     const std::string& source_store_path,
     std::vector<Derivation>& edge_map) {
+
+    // TODO: Inline
     const auto& store = ctx.store;
     const auto& source_root = ctx.source_root;
     const auto& build_relative = ctx.build_relative;
@@ -740,16 +634,21 @@ Result<void> process_compilation_edge(
     // TODO: don't use a set
     std::set<std::pair<fs::path, fs::path>> staged_inputs;
 
+    /// nixja always runs inside a derivation, so `source_root` is a path that
+    /// also exists (and is writable) in this nested sandbox. Reconstruct the
+    /// source tree at that exact path so the compilation database, scanner and
+    /// tasks all agree on one absolute root.
     std::string linkPhase = fmt::format(
-        "mkdir -p \"$NIX_BUILD_TOP\"; (cd {0}; "
+        "mkdir -p \"{1}\"; (cd {0}; "
         /// Visit every directory and creates the same directory tree
-        /// under $NIX_BUILD_TOP.Those directories are real and writable.
-        "find . -type d -exec mkdir -p \"$NIX_BUILD_TOP/{{}}\" \\; ; "
+        /// under source_root. Those directories are real and writable.
+        "find . -type d -exec mkdir -p \"{1}/{{}}\" \\; ; "
         /// Visits every non directory—regular files and symlinks and creates
-        /// a symlink at the matching path under $NIX_BUILD_TOP, pointing back
+        /// a symlink at the matching path under source_root, pointing back
         /// to the immutable source-store file.
-        "find . ! -type d -exec ln -s \"{0}/{{}}\" \"$NIX_BUILD_TOP/{{}}\" \\;); ",
-        source_store_path);
+        "find . ! -type d -exec ln -s \"{0}/{{}}\" \"{1}/{{}}\" \\;); ",
+        source_store_path,
+        source_root.string());
     for (const Edge* edge : edges) {
         if (edge->inputs_.empty() || edge->outputs_.empty())
             return Err("Compilation edge {} has no input or output", edge->id_);
@@ -786,9 +685,10 @@ Result<void> process_compilation_edge(
 
             linkPhase += fmt::format(
                 // create all the directories up to destination path
-                "mkdir -p \"$NIX_BUILD_TOP/{}\"\n"
+                "mkdir -p \"{0}/{1}\"\n"
                 // -sfn ensures that ln doesn't fail if the destination already exists
-                "ln -sfn \"{}\" \"$NIX_BUILD_TOP/{}\"\n",
+                "ln -sfn \"{2}\" \"{0}/{3}\"\n",
+                source_root.string(),
                 destination.parent_path().string(),
                 reference.string(),
                 destination.string());
@@ -825,7 +725,8 @@ Result<void> process_compilation_edge(
         .name = "compile-scan-batch",
         .storeNamePrefix = "nixja-gen",
         .linkPhase = linkPhase,
-        .buildPhase = fmt::format("{} -C {} '{}'", NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path),
+        // nixja-scan-deps takes its source root from the working directory.
+        .buildPhase = fmt::format("cd \"{}\" && {} -C {} '{}'", source_root.string(), NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path),
         .outputMethod = "text",
         .submitOutputs = true,
         .outputs = outputs,
@@ -1203,21 +1104,16 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
     }
 
     // A builder RPC output must have the enclosing derivation's output name.
-    std::string final_name = "nixja-targets";
-    std::string final_prefix = "nixja";
-    if (std::getenv("NIX_BUILD_TOP")) {
-        const auto* name = std::getenv("name");
-        if (!name || !std::string_view(name).ends_with(".drv"))
-            return Err("The enclosing derivation's name must end in .drv");
-        final_name = std::string(name);
-        final_name.resize(final_name.size() - 4);
-        final_prefix.clear();
-    }
+    const auto* name = std::getenv("name");
+    if (!name || !std::string_view(name).ends_with(".drv"))
+        return Err("The enclosing derivation's name must end in .drv");
+    std::string final_name(name);
+    final_name.resize(final_name.size() - 4);
 
     /// The final derivation (*.drv)
     const auto final_drv = TRY(writeDerivation(store, {
                                                           .name = final_name,
-                                                          .storeNamePrefix = final_prefix,
+                                                          .storeNamePrefix = "",
                                                           .linkPhase = "",
                                                           .buildPhase = "",
                                                           .installPhase = install,

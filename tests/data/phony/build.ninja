@@ -41,16 +41,16 @@ build level2: phony level1 objects
 build level3: phony level2 nothing
 
 # Executables
-build hello: link main.o math.o greeting.o || level3
+build main: link main.o math.o greeting.o || level3
 build tests: link test.o math.o || diamond
 
 # Single-target aliases
-build app: phony hello
+build app: phony main
 build application: phony app
 build run: phony application
 
 # Multiple-target aliases
-build binaries: phony hello tests
+build binaries: phony main tests
 build everything: phony binaries objects
 build all: phony everything run nothing
 
