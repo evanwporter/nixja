@@ -75,3 +75,10 @@ TEST_F(CompileCommandTest, ReturnsFalseForNonCompilationCommands) {
             fmt::join(args, " "));
     }
 }
+
+TEST_F(CompileCommandTest, FindsIncludeAndLibraryPaths) {
+    const auto paths = parseCompileCommand(
+        "c++ -I/include -isystem '/system headers' -iquote quotes -idirafter /after -L/lib -L '/other lib' -c x.cpp");
+    EXPECT_EQ(paths, (std::unordered_set<std::string> {
+                         "/include", "/system headers", "quotes", "/after", "/lib", "/other lib" }));
+}
