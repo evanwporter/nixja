@@ -72,9 +72,10 @@ Result<nix::Derivation> buildDerivation(
     const auto clang = TRY(parse_which("clang", store));
 
     const auto find = TRY(parse_which("find", store));
+    const auto sed = TRY(parse_which("sed", store));
 
     const std::string core_path = fmt::format(
-        "{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin",
+        "{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin",
         bash.string(),
         coreutils.string(),
         which.string(),
@@ -82,7 +83,8 @@ Result<nix::Derivation> buildDerivation(
         cxx.string(),
         clang.string(),
         clang_tools.string(),
-        find.string());
+        find.string(),
+        sed.string());
 
     const auto nixjaSrcEnv = std::getenv("NIXJA_SRCS");
 
@@ -118,6 +120,7 @@ Result<nix::Derivation> buildDerivation(
         clang.filename().string(),
         clang_tools.filename().string(),
         find.filename().string(),
+        sed.filename().string(),
     });
 
     for (const auto& input : spec.inputSrcs)
@@ -125,8 +128,6 @@ Result<nix::Derivation> buildDerivation(
 
     for (const auto& input : parseEnvList(nixjaSrcEnv)) {
         if (!store->isInStore(input))
-            // TODO: Perhaps replace with a warning and continue statement
-            // TODO: Remove everything but the store path
             return Err("NIXJA_SRCS input is outside the Nix store: {}", input);
         inputSrcs.push_back(input);
     }
@@ -237,7 +238,8 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         outputs += shell_quote(output.string()) + " ";
 
     return fmt::format(
-        "{} -i {} -o {} -C {}{}{} -- {}",
+        "mkdir -p {0} && cd {0} && {1} -i {2} -o {3} -C {4}{5}{6} -- {7}",
+        shell_quote(spec.source_root.string()),
         shell_quote(task_command.string()),
         inputs,
         outputs,

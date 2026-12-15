@@ -101,10 +101,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
         spdlog::debug("Scanning dependencies for {} compilation commands", database.size());
         spdlog::debug("Compilation database: {}; source root: {}", compilation_database.string(), source_root.string());
 
-        const fs::path configured_task_path = NIXJA_TASK_PATH;
-        const fs::path task_path = configured_task_path.is_absolute()
-            ? configured_task_path
-            : source_root / configured_task_path;
+        const fs::path task_command = NIXJA_TASK_PATH;
 
         // TODO: not technically necessary since this is set in nixja gen
         for (auto& entry : database)
@@ -124,20 +121,6 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 llvm::cl::TokenizeGNUCommandLine(entry.at("command").get<std::string>(), saver, args);
                 if (args.empty())
                     return Err("Compilation command is empty");
-
-                // Replace $NIX_BUILD_TOP in each command with the source_root
-                for (auto& arg : args) {
-                    std::string expanded(arg);
-                    for (const std::string variable : { "${NIX_BUILD_TOP}", "$NIX_BUILD_TOP/" }) {
-                        size_t pos = 0;
-                        while ((pos = expanded.find(variable, pos)) != std::string::npos) {
-                            const auto replacement = source_root.string() + (variable.back() == '/' ? "/" : "");
-                            expanded.replace(pos, variable.size(), replacement);
-                            pos += replacement.size();
-                        }
-                    }
-                    arg = saver.save(expanded).data();
-                }
 
                 // HACK: This is super hacky
                 // Ideally we set C_INCLUDE_PATH & CXX_INCLUDE_PATH in a wrapper script
@@ -171,8 +154,11 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 entry["arguments"] = std::move(args);
             }
         }
+        ScanOptions scan_options;
+        // Dependency-directives scanning omits files referenced by #embed.
+        scan_options.mode = clang::dependencies::ScanningMode::CanonicalPreprocessing;
         const auto scan_results = clang_scan_deps(
-            std::make_unique<NixjaCompilationDatabase>(scan_database));
+            std::make_unique<NixjaCompilationDatabase>(scan_database), scan_options);
 
         if (scan_results.size() != database.size())
             return Err("Unexpected number of dependency scan results");
@@ -186,17 +172,6 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
         nix::initLibStore(true);
         const nix::ref<nix::Store> store = nix::openStore();
 
-        // Add `nixja-scan-deps` to the store and gets it path.
-        // HACK: This is unnecessary if we use the nix build
-        // TODO: We need put all of these hacks into their own function that
-        // returns a vector of input srcs
-        const fs::path canonical_task = fs::canonical(task_path);
-        const fs::path task_command = store->isInStore(canonical_task.string())
-            ? canonical_task
-            : fs::path(store->printStorePath(store->addToStore(
-                  nixja_store_name("nixja-task", "nixja-scan-deps"),
-                  nix::makeFSSourceAccessor(canonical_task),
-                  nix::ContentAddressMethod::Raw::NixArchive)));
         const auto [task_store_path, _] = store->toStorePath(task_command.string());
 
         for (const auto& [entry, scan_result] :
@@ -231,8 +206,9 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
 
             TaskSpec task {
                 // input_files are passed to nixja-task because its needs to link these files to places
-                // under $NIX_BUILD_TOP
+                // under source_root
                 .inputs = input_files,
+                .source_root = source_root,
                 .build_relative = build_relative,
                 .command = entry.at("command").get<std::string>(),
                 .description = entry.at("description").get<std::string>(),
@@ -249,16 +225,6 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
 
             // HACK: add calculated path to nixja-task to input srcs
             inputSrcs.push_back(fs::path(store->printStorePath(task_store_path)).filename().string());
-
-            /// HACK: We add each library `nixja-task` needs to the derivations input srcs
-            /// This is unnecessary when we build through nix
-            for (const auto& path : {
-                     NIX_STORE_PACKAGE_PATH,
-                     NIX_UTIL_PACKAGE_PATH,
-                     FMT_PACKAGE_PATH,
-                     SPDLOG_PACKAGE_PATH,
-                     CC_PACKAGE_PATH })
-                inputSrcs.push_back(fs::path(path).filename().string());
 
             // Add each system dependency to the derivations input.srcs. These are files located
             // in the nix store

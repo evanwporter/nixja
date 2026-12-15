@@ -4,6 +4,6 @@ project('hello', 'cpp',
 
 fmt = dependency('fmt', required: true)
 
-executable('hello', 'main.cpp',
+executable('main', 'main.cpp',
   dependencies: fmt
 )

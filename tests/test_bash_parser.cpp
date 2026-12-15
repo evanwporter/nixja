@@ -205,7 +205,7 @@ TEST_F(TreeSitterBash, SubshellAndNestedSubstitution) {
                                              });
 }
 
-TEST(CommandPreparation, ResolvesRelativeExecutablesAndRewritesProjectPaths) {
+TEST(CommandPreparation, ResolvesExecutablesWithoutRewritingCommands) {
     nix::initLibStore(false);
     const auto store = nix::openStore("dummy://");
     char directory[] = "/tmp/nixja-command-XXXXXX";
@@ -219,21 +219,25 @@ TEST(CommandPreparation, ResolvesRelativeExecutablesAndRewritesProjectPaths) {
     const std::string command = "../generator '" + (root / "input file").string() + "'";
     const auto parsed = parseCommand(command, ctx);
     ASSERT_TRUE(parsed.has_value()) << parsed.error();
-    EXPECT_EQ(parsed->command, "../generator ''\"$NIX_BUILD_TOP/\"'input file'");
+    EXPECT_EQ(parsed->command, command);
     EXPECT_TRUE(parsed->inputSrcs.empty());
 
     std::filesystem::create_directory(build / "work");
     const auto nested = parseCommand("cd " + (build / "work").string() + " && ../generator", ctx);
     ASSERT_TRUE(nested.has_value()) << nested.error();
-    EXPECT_NE(nested->command.find("mkdir -p -- \"$NIX_BUILD_TOP/\"'build/work' && cd "), std::string::npos);
+    EXPECT_EQ(nested->command, "cd " + (build / "work").string() + " && ../generator");
 
-    EXPECT_FALSE(parseCommand("../missing", ctx));
+    const auto source_cwd = parseCommand("cd " + root.string() + " && ./generator", ctx);
+    ASSERT_TRUE(source_cwd.has_value()) << source_cwd.error();
+    EXPECT_EQ(source_cwd->command, "cd " + root.string() + " && ./generator");
+
+    EXPECT_TRUE(parseCommand("../missing", ctx));
     const auto generated = parseCommand((build / "bin/tool").string() + " --help", ctx, { "bin/tool" });
     ASSERT_TRUE(generated.has_value()) << generated.error();
-    EXPECT_EQ(generated->command, "\"$NIX_BUILD_TOP/\"'build/bin/tool' --help");
+    EXPECT_EQ(generated->command, (build / "bin/tool").string() + " --help");
     EXPECT_TRUE(generated->inputSrcs.empty());
     EXPECT_FALSE(parseCommand((build / "bin/other").string(), ctx, { "bin/tool" }));
-    EXPECT_FALSE(parseCommand("../../outside", ctx));
+    EXPECT_TRUE(parseCommand("../../outside", ctx));
     EXPECT_FALSE(parseCommand("echo '", ctx));
     std::filesystem::remove_all(root);
 }
