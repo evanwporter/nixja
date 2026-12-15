@@ -67,6 +67,14 @@
                     )
                 ) examples
                 // {
+                    test-ninja = pkgs.runCommand "nixja-test-ninja-check" {
+                        built = pkgs.test-ninja.target;
+                    } ''
+                        "$built/build/ninja" --version > actual
+                        printf '%s\n' ${lib.escapeShellArg pkgs.ninja.version} > expected
+                        cmp expected actual
+                        touch "$out"
+                    '';
                     # TODO: Abstract this
                     test-nixja =
                         pkgs.runCommand "nixja-self-build-check"
