@@ -198,7 +198,6 @@ Result<void> installPhonyOutputs(
 Result<void> nixja_task(
     const std::vector<std::string>& inputs,
     const std::vector<fs::path>& outputs,
-    const fs::path& source_root,
     const fs::path& build_relative,
     const std::string& command,
     const std::string& description,
@@ -225,11 +224,7 @@ Result<void> nixja_task(
     if (!nix_build_top_env)
         return Err("[nixja-task] NIX_BUILD_TOP is not set. Are you in a derivation?\n");
 
-    // nixja always runs inside a derivation, so the source root is the same
-    // absolute path at every layer. Inputs are reconstructed there rather than
-    // directly under $NIX_BUILD_TOP.
-    if (!source_root.is_absolute())
-        return Err("[nixja-task] Source root must be an absolute path (-S): {}", source_root.string());
+    const fs::path source_root = TRY_EC(fs::current_path());
     spdlog::debug("Source root: {}", source_root.string());
 
     spdlog::debug("Starting link phase");
@@ -261,8 +256,6 @@ int main(int argc, char* argv[]) {
 
     /// The Ninja working directory relative to project_root.
     fs::path build_relative = ".";
-    /// Absolute source root that inputs are linked under.
-    fs::path source_root;
     bool phony = false;
 
     for (int i = 1; i < argc; ++i) {
@@ -276,12 +269,6 @@ int main(int argc, char* argv[]) {
             current_list = &inputs;
         } else if (arg == "-o") {
             current_list = &outputs;
-        } else if (arg == "-S") {
-            if (i + 1 >= argc) {
-                std::cerr << "Missing value for -S\n";
-                return 1;
-            }
-            source_root = argv[++i];
         } else if (arg == "-C") {
             if (i + 1 >= argc) {
                 std::cerr << "Missing value for -C\n";
@@ -316,7 +303,6 @@ int main(int argc, char* argv[]) {
     const auto result = nixja_task(
         inputs,
         output_paths,
-        source_root,
         build_relative,
         command,
         description,

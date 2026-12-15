@@ -718,7 +718,7 @@ Result<void> process_compilation_edge(
         .storeNamePrefix = "nixja-gen",
         .linkPhase = linkPhase,
         // nixja-scan-deps takes its source root from the working directory.
-        .buildPhase = fmt::format("cd \"{}\"; {} -C {} '{}'", source_root.string(), NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path),
+        .buildPhase = fmt::format("cd \"{}\" && {} -C {} '{}'", source_root.string(), NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path),
         .outputMethod = "text",
         .submitOutputs = true,
         .outputs = outputs,
