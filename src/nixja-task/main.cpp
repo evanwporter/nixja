@@ -86,17 +86,22 @@ Result<void> buildPhase(
     // Print description and fall back on printing the command
     spdlog::info(description.empty() ? command : description);
 
-    const pid_t child = fork();
-    if (child == -1)
-        return Err("[nixja-task] Could not start command: {}", command);
-    if (child == 0) {
-        execlp("bash", "bash", "-e", "-c", command.c_str(), nullptr);
-        _exit(127);
-    }
+    FILE* pipe = popen(("(" + command + ") 2>&1").c_str(), "r");
 
-    int status = 0;
-    if (waitpid(child, &status, 0) == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
-        return Err("[nixja-task] Command failed: {}", command);
+    if (!pipe)
+        return Err("[nixja-task] Could not start command: {}", command);
+
+    // TODO: Prefix each line of the logs with [nixja-task]?
+    std::string logs;
+    char buffer[4096];
+
+    while (fgets(buffer, sizeof(buffer), pipe))
+        logs += buffer;
+
+    const int status = pclose(pipe);
+
+    if (status == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+        return Err("[nixja-task] Command failed: {}\n{}", command, logs);
 
     return { };
 }
