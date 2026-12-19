@@ -549,9 +549,7 @@ Result<void> process_compilation_edge(
         database.push_back({
             { "directory", (source_root / build_relative).lexically_normal().string() },
 
-            /// Inputs found by parsing the command
-            { "nixja_inputs", "" },
-
+            // Inputs passed in directly to ninja (via $in)
             { "nixja_ninja_inputs", ninja_inputs },
             { "file", ninja_inputs[0] },
             { "output", edge->outputs_.front()->path() },
