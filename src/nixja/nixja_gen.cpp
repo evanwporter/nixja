@@ -138,8 +138,7 @@ std::unordered_set<std::string> parseCompileCommand(const std::string& command) 
         "-L",
     };
 
-    // i=1 here to skip the first arg (the command)
-    for (size_t i = 1; i < args.size(); ++i) {
+    for (size_t i = 0; i < args.size(); ++i) {
         const std::string_view arg(args[i]);
 
         for (const auto option : options) {
@@ -472,6 +471,16 @@ Result<void> process_compilation_edge(
     std::vector<std::string> outputs;
     json store_inputs = json::array();
 
+    // Loop through NIX_CFLAGS_COMPILE and add each src to store_inputs
+    if (const char* flags = std::getenv("NIX_CFLAGS_COMPILE")) {
+        for (const auto& path : parseCompileCommand(flags)) {
+            if (store->isInStore(path)) {
+                const auto [root, ignored] = store->toStorePath(path);
+                store_inputs.push_back(std::string(root.to_string()));
+            }
+        }
+    }
+
     // TODO: don't use a set
     std::set<std::pair<fs::path, fs::path>> staged_inputs;
 
@@ -505,6 +514,7 @@ Result<void> process_compilation_edge(
         auto command_inputs = parseCompileCommand(processed.command);
 
         // HACK: This section may not be neccessary
+        // Parses flags from each compilation command
         {
             llvm::BumpPtrAllocator allocator;
             llvm::StringSaver saver(allocator);
