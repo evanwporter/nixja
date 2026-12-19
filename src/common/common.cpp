@@ -84,7 +84,6 @@ Result<nix::Derivation> buildDerivation(
         clang_tools.string(),
         find.string());
 
-    const auto nixjaSrcEnv = std::getenv("NIXJA_SRCS");
     const auto buildInputsEnv = std::getenv("buildInputs");
     const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
     spdlog::trace("Parsed buildInputs: {} and nativeBuildInputs: {}", buildInputsEnv, nativeBuildInputsEnv);
@@ -106,9 +105,12 @@ Result<nix::Derivation> buildDerivation(
 
     json env = spec.extraEnv;
     env["name"] = derivation_name;
+
+    // paths directly from $buildInputs and $nativeBuildInputs
     const std::string input_path = fmt::format("{}", fmt::join(inputBins, ":"));
     env["PATH"] = (input_path.empty() ? "" : input_path + ":") + core_path
         + (spec.path.empty() ? "" : ":" + spec.path);
+
     env["linkPhase"] = spec.linkPhase;
     // Link phases can exceed the operating system's per-environment-variable
     // limit for large scan batches. Nix writes this value to a builder file.
@@ -120,7 +122,6 @@ Result<nix::Derivation> buildDerivation(
         env["requiredSystemFeatures"] = "builder-rpc-v0";
 
     // Forward the NIXJA_SRC to child derivations
-    env["NIXJA_SRCS"] = nixjaSrcEnv ? nixjaSrcEnv : "";
     env["buildInputs"] = buildInputsEnv ? buildInputsEnv : "";
     env["nativeBuildInputs"] = nativeBuildInputsEnv ? nativeBuildInputsEnv : "";
 
@@ -149,12 +150,6 @@ Result<nix::Derivation> buildDerivation(
 
     for (const auto& input : spec.inputSrcs)
         inputSrcs.push_back(input);
-
-    for (const auto& input : parseEnvList(nixjaSrcEnv)) {
-        if (!store->isInStore(input))
-            return Err("NIXJA_SRCS input is outside the Nix store: {}", input);
-        inputSrcs.push_back(input);
-    }
 
     const json drv = {
         { "name", derivation_name },
