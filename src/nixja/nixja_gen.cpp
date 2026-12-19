@@ -153,7 +153,6 @@ std::unordered_set<std::string> parseCompileCommand(const std::string& command) 
 
             // Handle -X<path>
             if (arg.starts_with(option) && arg.size() > option.size()) {
-
                 paths.emplace(arg.substr(option.size()));
                 break;
             }
@@ -526,7 +525,7 @@ Result<void> process_compilation_edge(
                 command_inputs.insert(TRY(parse_which(compiler.string(), store)).string());
             }
 
-            // TODO: do we need to raise an error if its a relative path?
+            // TODO: do we need to raise an error if the first arg is a relative path?
 
             for (const auto& path : command_inputs) {
                 if (store->isInStore(path)) {
@@ -554,6 +553,7 @@ Result<void> process_compilation_edge(
             const auto& destination = input.file_relative;
             if (destination == build_relative.lexically_normal())
                 continue;
+
             // All scans in a batch share the same staging tree. Keep each
             // compilation's Ninja inputs, but create identical links only once.
             if (!staged_inputs.emplace(reference, destination).second)
@@ -575,6 +575,7 @@ Result<void> process_compilation_edge(
 
             /// Inputs found by parsing the command
             { "nixja_inputs", command_inputs },
+
             { "nixja_ninja_inputs", ninja_inputs },
             { "file", ninja_inputs[0] },
             { "output", edge->outputs_.front()->path() },
