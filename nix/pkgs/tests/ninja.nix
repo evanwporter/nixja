@@ -4,4 +4,6 @@ final.mkCMakePackage {
     src = final.ninja.src;
     target = "ninja";
     cmakeFlags = [ "-DBUILD_TESTING=OFF" ];
+    nativeBuildInputs = [ final.sed ];
+    NIXJA_SRC = [ "${final.sed}" ];
 }

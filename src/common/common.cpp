@@ -85,10 +85,28 @@ Result<nix::Derivation> buildDerivation(
         find.string());
 
     const auto nixjaSrcEnv = std::getenv("NIXJA_SRCS");
+    const auto buildInputsEnv = std::getenv("buildInputs");
+    const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
+    std::vector<std::string> buildInputs;
+    for (const auto* value : { nativeBuildInputsEnv, buildInputsEnv }) {
+        std::istringstream stream(value ? value : "");
+        std::string input;
+        while (stream >> input)
+            buildInputs.push_back(input);
+    }
+
+    std::vector<std::string> inputBins;
+    for (const auto& input : buildInputs) {
+        if (!store->isInStore(input))
+            return Err("Build input is outside the Nix store: {}", input);
+        inputBins.push_back((fs::path(input) / "bin").string());
+    }
 
     json env = spec.extraEnv;
     env["name"] = derivation_name;
-    env["PATH"] = spec.path.empty() ? core_path : core_path + ":" + spec.path;
+    const std::string input_path = fmt::format("{}", fmt::join(inputBins, ":"));
+    env["PATH"] = (input_path.empty() ? "" : input_path + ":") + core_path
+        + (spec.path.empty() ? "" : ":" + spec.path);
     env["linkPhase"] = spec.linkPhase;
     // Link phases can exceed the operating system's per-environment-variable
     // limit for large scan batches. Nix writes this value to a builder file.
@@ -101,6 +119,8 @@ Result<nix::Derivation> buildDerivation(
 
     // Forward the NIXJA_SRC to child derivations
     env["NIXJA_SRCS"] = nixjaSrcEnv ? nixjaSrcEnv : "";
+    env["buildInputs"] = buildInputsEnv ? buildInputsEnv : "";
+    env["nativeBuildInputs"] = nativeBuildInputsEnv ? nativeBuildInputsEnv : "";
 
     json outputs = json::object();
     for (const auto& name : spec.outputs) {
@@ -119,6 +139,11 @@ Result<nix::Derivation> buildDerivation(
         clang_tools.filename().string(),
         find.filename().string(),
     });
+
+    for (const auto& input : buildInputs) {
+        const auto [root, subpath] = store->toStorePath(input);
+        inputSrcs.push_back(std::string(root.to_string()));
+    }
 
     for (const auto& input : spec.inputSrcs)
         inputSrcs.push_back(input);
