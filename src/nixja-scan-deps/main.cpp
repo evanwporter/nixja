@@ -211,16 +211,6 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             for (const auto& path : deps.store)
                 inputSrcs.push_back(fs::path(path).filename().string());
 
-            for (const auto& item :
-                 entry.value("nixja_inputs", json::array())) {
-
-                const std::string path = item.get<std::string>();
-                if (store->isInStore(path)) {
-                    const auto [root, ignored_subpath] = store->toStorePath(path);
-                    inputSrcs.push_back(fs::path(store->printStorePath(root)).filename().string());
-                }
-            }
-
             // Get rid of duped entries in inputSrcs
             std::sort(inputSrcs.begin(), inputSrcs.end());
             inputSrcs.erase(std::unique(inputSrcs.begin(), inputSrcs.end()), inputSrcs.end());
