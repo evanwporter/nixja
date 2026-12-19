@@ -63,27 +63,27 @@ Result<nix::Derivation> buildDerivation(
     /// Core packages which every nixja* must have at access to at runtime
     // TODO: Do I really need to parse_which of every single one?
     const auto bash = TRY(parse_which("bash", store));
-    const auto coreutils = TRY(parse_which("cp", store));
-    const auto which = TRY(parse_which("which", store));
-    const auto cc = TRY(parse_which("cc", store));
-    const auto cxx = TRY(parse_which("c++", store));
-    const auto clang_tools = TRY(parse_which("clang-scan-deps", store));
-
-    // HACK: This should be combined with cc/cxx above or handled in parseCommand
-    const auto clang = TRY(parse_which("clang", store));
-
-    const auto find = TRY(parse_which("find", store));
-
-    const std::string core_path = fmt::format(
-        "{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin",
-        bash.string(),
-        coreutils.string(),
-        which.string(),
-        cc.string(),
-        cxx.string(),
-        clang.string(),
-        clang_tools.string(),
-        find.string());
+    // const auto coreutils = TRY(parse_which("cp", store));
+    // const auto which = TRY(parse_which("which", store));
+    // const auto cc = TRY(parse_which("cc", store));
+    // const auto cxx = TRY(parse_which("c++", store));
+    // const auto clang_tools = TRY(parse_which("clang-scan-deps", store));
+    //
+    // // HACK: This should be combined with cc/cxx above or handled in parseCommand
+    // const auto clang = TRY(parse_which("clang", store));
+    //
+    // const auto find = TRY(parse_which("find", store));
+    //
+    // const std::string core_path = fmt::format(
+    //     "{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin",
+    //     bash.string(),
+    //     coreutils.string(),
+    //     which.string(),
+    //     cc.string(),
+    //     cxx.string(),
+    //     clang.string(),
+    //     clang_tools.string(),
+    //     find.string());
 
     const auto buildInputsEnv = std::getenv("buildInputs");
     const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
@@ -113,7 +113,7 @@ Result<nix::Derivation> buildDerivation(
 
     // paths directly from $buildInputs and $nativeBuildInputs
     const std::string input_path = fmt::format("{}", fmt::join(inputBins, ":"));
-    env["PATH"] = (input_path.empty() ? "" : input_path + ":") + core_path
+    env["PATH"] = (input_path.empty() ? "" : input_path + ":")
         + (spec.path.empty() ? "" : ":" + spec.path);
 
     env["linkPhase"] = spec.linkPhase;
@@ -137,16 +137,7 @@ Result<nix::Derivation> buildDerivation(
         outputs[name] = { { "method", spec.outputMethod }, { "hashAlgo", "sha256" } };
     }
 
-    json inputSrcs = json::array({
-        bash.filename().string(),
-        coreutils.filename().string(),
-        which.filename().string(),
-        cc.filename().string(),
-        cxx.filename().string(),
-        clang.filename().string(),
-        clang_tools.filename().string(),
-        find.filename().string(),
-    });
+    json inputSrcs = json::array({ });
 
     for (const auto& input : buildInputs) {
         const auto [root, subpath] = store->toStorePath(input);
