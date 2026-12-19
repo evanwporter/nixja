@@ -551,6 +551,7 @@ Result<void> process_compilation_edge(
 
             // Inputs passed in directly to ninja (via $in)
             { "nixja_ninja_inputs", ninja_inputs },
+
             { "file", ninja_inputs[0] },
             { "output", edge->outputs_.front()->path() },
             { "command", processed.command },
