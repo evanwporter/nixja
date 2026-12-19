@@ -122,32 +122,12 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 if (args.empty())
                     return Err("Compilation command is empty");
 
-                // HACK: This is super hacky
-                // Ideally we set C_INCLUDE_PATH & CXX_INCLUDE_PATH in a wrapper script
-                // Clang's in-process driver does not run Nix compiler wrappers.
-                // Supply the wrapper's implicit headers and resource directory.
-                const fs::path compiler_name = fs::path(args.front()).filename();
-                for (const auto& item : entry.value("nixja_inputs", json::array())) {
-                    const fs::path wrapper = item.get<std::string>();
-                    if (!fs::exists(wrapper / "bin" / compiler_name))
-                        continue;
-                    // Clang's in-process driver otherwise searches host system
-                    // directories, even when the wrapped compiler is GCC.
-                    // Nix wrapper flags and the scanner wrapper provide the
-                    // intended system include paths explicitly.
-                    if (fs::exists(wrapper / "nix-support" / "cc-cflags"))
-                        args.push_back("-nostdlibinc");
-                    for (const auto* name : { "cc-cflags", "libc-cflags", "libcxx-cxxflags" }) {
-                        std::ifstream flags_file(wrapper / "nix-support" / name);
-                        if (!flags_file)
-                            continue;
-                        const std::string flags((std::istreambuf_iterator<char>(flags_file)), { });
-                        llvm::SmallVector<const char*> wrapper_args;
-                        llvm::cl::TokenizeGNUCommandLine(flags, saver, wrapper_args);
-                        for (const char* arg : wrapper_args)
-                            args.push_back(arg);
-                    }
-                    break;
+                // Clang's in-process driver does not execute the Nix compiler wrapper (ie: `gcc-wrapper`),
+                // so explicitly forward its compilation flags.
+                if (const auto* flags = std::getenv("NIX_CFLAGS_COMPILE")) {
+                    llvm::SmallVector<const char*> nix_args;
+                    llvm::cl::TokenizeGNUCommandLine(flags, saver, nix_args);
+                    args.insert(args.end(), nix_args.begin(), nix_args.end());
                 }
 
                 entry.erase("command");
