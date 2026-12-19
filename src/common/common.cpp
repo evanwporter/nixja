@@ -88,6 +88,7 @@ Result<nix::Derivation> buildDerivation(
     const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
     spdlog::trace("Parsed buildInputs: {} and nativeBuildInputs: {}", buildInputsEnv, nativeBuildInputsEnv);
 
+    /// Every path in nativeBuildInputs and buildInputs parsed and aggregated
     std::vector<std::string> buildInputs;
     for (const auto* value : { nativeBuildInputsEnv, buildInputsEnv }) {
         std::istringstream stream(value ? value : "");
@@ -96,10 +97,13 @@ Result<nix::Derivation> buildDerivation(
             buildInputs.push_back(input);
     }
 
+    // nativeBuildInputs and buildInputs with a bin/ directory. Having a bin/ directory means it
+    // should be added ot the path
     std::vector<std::string> inputBins;
     for (const auto& input : buildInputs) {
         if (!store->isInStore(input))
             return Err("Build input is outside the Nix store: {}", input);
+        // TODO: check if the bin directory exists
         inputBins.push_back((fs::path(input) / "bin").string());
     }
 
