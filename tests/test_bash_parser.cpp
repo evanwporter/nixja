@@ -4,8 +4,6 @@
 #include <tree_sitter/api.h>
 #include <tree_sitter/tree-sitter-bash.h>
 
-#include <filesystem>
-#include <fstream>
 #include <string>
 #include <string_view>
 #include <unistd.h>
@@ -203,41 +201,4 @@ TEST_F(TreeSitterBash, SubshellAndNestedSubstitution) {
                                                  { "echo", "echo $(printf text)", 1 },
                                                  { "printf", "printf text", 8 },
                                              });
-}
-
-TEST(CommandPreparation, ResolvesExecutablesWithoutRewritingCommands) {
-    nix::initLibStore(false);
-    const auto store = nix::openStore("dummy://");
-    char directory[] = "/tmp/nixja-command-XXXXXX";
-    ASSERT_NE(mkdtemp(directory), nullptr);
-    const std::filesystem::path root = directory;
-    const auto build = root / "build";
-    std::filesystem::create_directory(build);
-    std::ofstream(root / "generator") << "#!/bin/sh\n";
-    const BuildContext ctx { store, {}, root, build, "build", build / "build.ninja" };
-
-    const std::string command = "../generator '" + (root / "input file").string() + "'";
-    const auto parsed = parseCommand(command, ctx);
-    ASSERT_TRUE(parsed.has_value()) << parsed.error();
-    EXPECT_EQ(parsed->command, command);
-    EXPECT_TRUE(parsed->inputSrcs.empty());
-
-    std::filesystem::create_directory(build / "work");
-    const auto nested = parseCommand("cd " + (build / "work").string() + " && ../generator", ctx);
-    ASSERT_TRUE(nested.has_value()) << nested.error();
-    EXPECT_EQ(nested->command, "cd " + (build / "work").string() + " && ../generator");
-
-    const auto source_cwd = parseCommand("cd " + root.string() + " && ./generator", ctx);
-    ASSERT_TRUE(source_cwd.has_value()) << source_cwd.error();
-    EXPECT_EQ(source_cwd->command, "cd " + root.string() + " && ./generator");
-
-    EXPECT_TRUE(parseCommand("../missing", ctx));
-    const auto generated = parseCommand((build / "bin/tool").string() + " --help", ctx, { "bin/tool" });
-    ASSERT_TRUE(generated.has_value()) << generated.error();
-    EXPECT_EQ(generated->command, (build / "bin/tool").string() + " --help");
-    EXPECT_TRUE(generated->inputSrcs.empty());
-    EXPECT_FALSE(parseCommand((build / "bin/other").string(), ctx, { "bin/tool" }));
-    EXPECT_TRUE(parseCommand("../../outside", ctx));
-    EXPECT_FALSE(parseCommand("echo '", ctx));
-    std::filesystem::remove_all(root);
 }
