@@ -44,33 +44,16 @@ Result<nix::Derivation> buildDerivation(
     /// Core packages which every nixja* must have at access to at runtime
     // TODO: Do I really need to parse_which of every single one?
     const auto bash = TRY(parse_which("bash", store));
-    // const auto coreutils = TRY(parse_which("cp", store));
-    // const auto which = TRY(parse_which("which", store));
-    // const auto cc = TRY(parse_which("cc", store));
-    // const auto cxx = TRY(parse_which("c++", store));
-    // const auto clang_tools = TRY(parse_which("clang-scan-deps", store));
-    //
-    // // HACK: This should be combined with cc/cxx above or handled in parseCommand
-    // const auto clang = TRY(parse_which("clang", store));
-    //
-    // const auto find = TRY(parse_which("find", store));
-    //
-    // const std::string core_path = fmt::format(
-    //     "{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin",
-    //     bash.string(),
-    //     coreutils.string(),
-    //     which.string(),
-    //     cc.string(),
-    //     cxx.string(),
-    //     clang.string(),
-    //     clang_tools.string(),
-    //     find.string());
 
     const auto buildInputsEnv = std::getenv("buildInputs");
     const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
+
     spdlog::trace("Parsed buildInputs: {} and nativeBuildInputs: {}", buildInputsEnv, nativeBuildInputsEnv);
 
+    /// $NIX_CC is the path to the compiler wrappers created by stdenv.mkDerivation
     const auto nixCCEnv = std::getenv("NIX_CC");
+
+    // TODO: Combine this log and the previous
     spdlog::trace("Parsed NIX_CC: {}", nixCCEnv);
 
     /// Every path in nativeBuildInputs and buildInputs parsed and aggregated
