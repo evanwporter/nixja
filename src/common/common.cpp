@@ -61,6 +61,7 @@ Result<nix::Derivation> buildDerivation(
     const std::string derivation_name = nixja_store_name(spec.name, spec.storeNamePrefix);
 
     /// Core packages which every nixja* must have at access to at runtime
+    // TODO: Do I really need to parse_which of every single one?
     const auto bash = TRY(parse_which("bash", store));
     const auto coreutils = TRY(parse_which("cp", store));
     const auto which = TRY(parse_which("which", store));
