@@ -1,6 +1,7 @@
 {
     lib,
     coreutils,
+    findutils,
     cmake,
     nix,
     ninja,
@@ -37,6 +38,7 @@ let
 
             nativeBuildInputs = [
                 coreutils
+                findutils
                 cmake
                 nix
                 ninja
