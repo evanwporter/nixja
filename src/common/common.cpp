@@ -34,25 +34,6 @@ std::string nixja_store_name(const std::string_view name, const std::string_view
     return prefix_with_separator + result;
 }
 
-/// Parse a enviornment variable that is a list
-/// ie: item1:item2:item3
-std::vector<std::string> parseEnvList(const char* envVar) {
-    std::vector<std::string> sources;
-
-    if (!envVar)
-        return sources;
-
-    std::istringstream stream(envVar);
-    std::string source;
-
-    while (std::getline(stream, source, ':')) {
-        if (!source.empty())
-            sources.push_back(source);
-    }
-
-    return sources;
-}
-
 /// TODO: think about moving this out of the header file
 Result<nix::Derivation> buildDerivation(
     const nix::ref<nix::Store>& store,
@@ -61,34 +42,23 @@ Result<nix::Derivation> buildDerivation(
     const std::string derivation_name = nixja_store_name(spec.name, spec.storeNamePrefix);
 
     /// Core packages which every nixja* must have at access to at runtime
+    // TODO: Do I really need to parse_which of every single one?
     const auto bash = TRY(parse_which("bash", store));
-    const auto coreutils = TRY(parse_which("cp", store));
-    const auto which = TRY(parse_which("which", store));
-    const auto cc = TRY(parse_which("cc", store));
-    const auto cxx = TRY(parse_which("c++", store));
-    const auto clang_tools = TRY(parse_which("clang-scan-deps", store));
 
-    // HACK: This should be combined with cc/cxx above or handled in parseCommand
-    const auto clang = TRY(parse_which("clang", store));
+    // TODO: Handle propagateBuildInputs, depsBuildBuild, depsBuildTarget, etc...
 
-    const auto find = TRY(parse_which("find", store));
-
-    const std::string core_path = fmt::format(
-        "{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin:{}/bin",
-        bash.string(),
-        coreutils.string(),
-        which.string(),
-        cc.string(),
-        cxx.string(),
-        clang.string(),
-        clang_tools.string(),
-        find.string());
-
-    const auto nixjaSrcEnv = std::getenv("NIXJA_SRCS");
     const auto buildInputsEnv = std::getenv("buildInputs");
     const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
+
     spdlog::trace("Parsed buildInputs: {} and nativeBuildInputs: {}", buildInputsEnv, nativeBuildInputsEnv);
 
+    /// $NIX_CC is the path to the compiler wrappers created by stdenv.mkDerivation
+    const auto nixCCEnv = std::getenv("NIX_CC");
+
+    // TODO: Combine this log and the previous
+    spdlog::trace("Parsed NIX_CC: {}", nixCCEnv);
+
+    /// Every path in nativeBuildInputs and buildInputs parsed and aggregated
     std::vector<std::string> buildInputs;
     for (const auto* value : { nativeBuildInputsEnv, buildInputsEnv }) {
         std::istringstream stream(value ? value : "");
@@ -97,18 +67,34 @@ Result<nix::Derivation> buildDerivation(
             buildInputs.push_back(input);
     }
 
-    std::vector<std::string> inputBins;
+    // Add the compiler wrapper path to the buildInputs
+    if (nixCCEnv)
+        buildInputs.push_back(std::string(nixCCEnv));
+    else
+        // Log a warning instead perhaps
+        return Err("$NIX_CC is not set");
+
+    // nativeBuildInputs and buildInputs with a bin/ directory. Having a bin/ directory means it
+    // should be added ot the path
+    std::vector<std::string>
+        inputBins;
     for (const auto& input : buildInputs) {
         if (!store->isInStore(input))
             return Err("Build input is outside the Nix store: {}", input);
+        // TODO: check if the bin directory exists
         inputBins.push_back((fs::path(input) / "bin").string());
     }
 
+    /// Extra env variables that shall be passed to the derivation
     json env = spec.extraEnv;
+
     env["name"] = derivation_name;
+
+    // paths directly from $buildInputs and $nativeBuildInputs
     const std::string input_path = fmt::format("{}", fmt::join(inputBins, ":"));
-    env["PATH"] = (input_path.empty() ? "" : input_path + ":") + core_path
+    env["PATH"] = (input_path.empty() ? "" : input_path + ":")
         + (spec.path.empty() ? "" : ":" + spec.path);
+
     env["linkPhase"] = spec.linkPhase;
     // Link phases can exceed the operating system's per-environment-variable
     // limit for large scan batches. Nix writes this value to a builder file.
@@ -119,10 +105,10 @@ Result<nix::Derivation> buildDerivation(
     if (spec.submitOutputs)
         env["requiredSystemFeatures"] = "builder-rpc-v0";
 
-    // Forward the NIXJA_SRC to child derivations
-    env["NIXJA_SRCS"] = nixjaSrcEnv ? nixjaSrcEnv : "";
+    // Forward the buildInputs, nativeBuildInputs and compiler wrapper to child derivations
     env["buildInputs"] = buildInputsEnv ? buildInputsEnv : "";
     env["nativeBuildInputs"] = nativeBuildInputsEnv ? nativeBuildInputsEnv : "";
+    env["NIX_CC"] = nixCCEnv ? nixCCEnv : "";
 
     json outputs = json::object();
     for (const auto& name : spec.outputs) {
@@ -131,16 +117,7 @@ Result<nix::Derivation> buildDerivation(
         outputs[name] = { { "method", spec.outputMethod }, { "hashAlgo", "sha256" } };
     }
 
-    json inputSrcs = json::array({
-        bash.filename().string(),
-        coreutils.filename().string(),
-        which.filename().string(),
-        cc.filename().string(),
-        cxx.filename().string(),
-        clang.filename().string(),
-        clang_tools.filename().string(),
-        find.filename().string(),
-    });
+    json inputSrcs = json::array({ });
 
     for (const auto& input : buildInputs) {
         const auto [root, subpath] = store->toStorePath(input);
@@ -149,12 +126,6 @@ Result<nix::Derivation> buildDerivation(
 
     for (const auto& input : spec.inputSrcs)
         inputSrcs.push_back(input);
-
-    for (const auto& input : parseEnvList(nixjaSrcEnv)) {
-        if (!store->isInStore(input))
-            return Err("NIXJA_SRCS input is outside the Nix store: {}", input);
-        inputSrcs.push_back(input);
-    }
 
     const json drv = {
         { "name", derivation_name },
