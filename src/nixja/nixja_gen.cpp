@@ -138,8 +138,7 @@ std::unordered_set<std::string> parseCompileCommand(const std::string& command) 
         "-L",
     };
 
-    // i=1 here to skip the first arg (the command)
-    for (size_t i = 1; i < args.size(); ++i) {
+    for (size_t i = 0; i < args.size(); ++i) {
         const std::string_view arg(args[i]);
 
         for (const auto option : options) {
@@ -472,6 +471,16 @@ Result<void> process_compilation_edge(
     std::vector<std::string> outputs;
     json store_inputs = json::array();
 
+    // Loop through NIX_CFLAGS_COMPILE and add each src to store_inputs
+    if (const char* flags = std::getenv("NIX_CFLAGS_COMPILE")) {
+        for (const auto& path : parseCompileCommand(flags)) {
+            if (store->isInStore(path)) {
+                const auto [root, ignored] = store->toStorePath(path);
+                store_inputs.push_back(std::string(root.to_string()));
+            }
+        }
+    }
+
     // TODO: don't use a set
     std::set<std::pair<fs::path, fs::path>> staged_inputs;
 
@@ -501,39 +510,6 @@ Result<void> process_compilation_edge(
         outputs.push_back(output_name);
 
         const auto processed = TRY(process_edge(edge, ctx, edge_map));
-
-        auto command_inputs = parseCompileCommand(processed.command);
-
-        // HACK: This section may not be neccessary
-        {
-            llvm::BumpPtrAllocator allocator;
-            llvm::StringSaver saver(allocator);
-            llvm::SmallVector<const char*> args;
-            llvm::cl::TokenizeGNUCommandLine(processed.command, saver, args);
-            if (args.empty())
-                return Err("Compilation command is empty");
-
-            /// The compiler used. Obtained by parsing the first argument.
-            const fs::path compiler(args.front());
-            if (compiler.is_absolute()) {
-                if (store->isInStore(compiler.string())) {
-                    const auto [root, ignored] = store->toStorePath(compiler.string());
-                    command_inputs.insert(store->printStorePath(root));
-                }
-            } else if (!compiler.has_parent_path()) {
-                // if it does not have a parent path then its a single command like `gcc`
-                command_inputs.insert(TRY(parse_which(compiler.string(), store)).string());
-            }
-
-            // TODO: do we need to raise an error if the first arg is a relative path?
-
-            for (const auto& path : command_inputs) {
-                if (store->isInStore(path)) {
-                    const auto [root, ignored] = store->toStorePath(path);
-                    store_inputs.push_back(std::string(root.to_string()));
-                }
-            }
-        }
 
         /// Files that the ninja build edge produces when it runs
         json edge_outputs = json::array();
@@ -573,10 +549,9 @@ Result<void> process_compilation_edge(
         database.push_back({
             { "directory", (source_root / build_relative).lexically_normal().string() },
 
-            /// Inputs found by parsing the command
-            { "nixja_inputs", command_inputs },
-
+            // Inputs passed in directly to ninja (via $in)
             { "nixja_ninja_inputs", ninja_inputs },
+
             { "file", ninja_inputs[0] },
             { "output", edge->outputs_.front()->path() },
             { "command", processed.command },
