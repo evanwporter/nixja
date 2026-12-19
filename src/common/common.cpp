@@ -108,7 +108,9 @@ Result<nix::Derivation> buildDerivation(
         inputBins.push_back((fs::path(input) / "bin").string());
     }
 
+    /// Extra env variables that shall be passed to the derivation
     json env = spec.extraEnv;
+
     env["name"] = derivation_name;
 
     // paths directly from $buildInputs and $nativeBuildInputs
