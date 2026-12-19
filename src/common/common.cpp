@@ -34,25 +34,6 @@ std::string nixja_store_name(const std::string_view name, const std::string_view
     return prefix_with_separator + result;
 }
 
-/// Parse a enviornment variable that is a list
-/// ie: item1:item2:item3
-std::vector<std::string> parseEnvList(const char* envVar) {
-    std::vector<std::string> sources;
-
-    if (!envVar)
-        return sources;
-
-    std::istringstream stream(envVar);
-    std::string source;
-
-    while (std::getline(stream, source, ':')) {
-        if (!source.empty())
-            sources.push_back(source);
-    }
-
-    return sources;
-}
-
 /// TODO: think about moving this out of the header file
 Result<nix::Derivation> buildDerivation(
     const nix::ref<nix::Store>& store,
