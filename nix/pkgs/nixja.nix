@@ -1,12 +1,11 @@
 {
     pkgs,
-    self,
-    tree-sitter-bash,
+    nixja-src,
 }:
 pkgs.stdenv.mkDerivation {
     name = "nixja";
 
-    src = self;
+    src = nixja-src;
 
     nativeBuildInputs = pkgs.corePackages ++ [
         pkgs.cmake
@@ -27,13 +26,14 @@ pkgs.stdenv.mkDerivation {
         llvmPackages_22.clang
         llvmPackages_22.clang-unwrapped
         tree-sitter
-        (tree-sitter-bash pkgs)
+        tree-sitter-bash
     ];
 
     buildFlags = [ "nixja" ];
 
     cmakeFlags = [
         "-DNIXJA_BUILD_TESTS=OFF"
+        "-DNIXJA_BUILD_COMPONENT=nixja"
         "-DnixjaScanDeps=${pkgs.nixja-scan-deps}/bin/nixja-scan-deps"
         "-DnixjaTask=${pkgs.nixja-task}/bin/nixja-task"
     ];

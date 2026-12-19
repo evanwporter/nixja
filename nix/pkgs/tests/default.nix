@@ -1,0 +1,94 @@
+# final here is the final package set
+{ self, final }:
+{
+    test-ninja = import ./ninja.nix final;
+    test-nix = import ./nix.nix final;
+    test-nixja = import ./nixja.nix final;
+
+    example-hello = final.mkMesonPackage {
+        name = "example-hello";
+        src = self.outPath + "/tests/data/hello";
+        target = "main";
+    };
+
+    example-embed = final.mkMesonPackage {
+        name = "example-embed";
+        src = self.outPath + "/tests/data/embed";
+        target = "main";
+    };
+
+    example-header = final.mkMesonPackage {
+        name = "example-header";
+        src = self.outPath + "/tests/data/header";
+        target = "main";
+        nativeBuildInputs = [ final.pkg-config ];
+        buildInputs = [ final.nlohmann_json ];
+    };
+
+    example-multi-source = final.mkMesonPackage {
+        name = "example-multi-source";
+        src = self.outPath + "/tests/data/multi-source";
+        target = "main";
+    };
+
+    example-shared-lib = final.mkMesonPackage {
+        name = "example-shared-lib";
+        src = self.outPath + "/tests/data/shared-lib";
+        target = "main";
+    };
+
+    example-run-script = final.mkMesonPackage {
+        name = "example-run-script";
+        src = self.outPath + "/tests/data/run-script";
+        target = "main";
+    };
+
+    example-cd-script = final.mkCMakePackage {
+        name = "example-cd-script";
+        src = self.outPath + "/tests/data/cd-script";
+        target = "main";
+        nativeBuildInputs = [ final.gnused ];
+        NIXJA_SRC = [ "${final.gnused}" ];
+    };
+
+    example-dynamic-deps = final.mkMesonPackage {
+        name = "example-dynamic-deps";
+        src = self.outPath + "/tests/data/dynamic-deps";
+        target = "main";
+        nativeBuildInputs = [ final.pkg-config ];
+        buildInputs = [ final.nlohmann_json ];
+    };
+
+    example-generated-header = final.mkMesonPackage {
+        name = "example-generated-header";
+        src = self.outPath + "/tests/data/generated-header";
+        target = "main";
+    };
+
+    example-generated-tool = final.mkCMakePackage {
+        name = "example-generated-tool";
+        src = self.outPath + "/tests/data/generated-tool";
+        target = "main";
+    };
+
+    example-fmt-lib = final.mkMesonPackage {
+        name = "example-fmt-lib";
+        src = self.outPath + "/tests/data/fmt-lib";
+        target = "main";
+        nativeBuildInputs = [ final.pkg-config ];
+        buildInputs = [ final.fmt ];
+    };
+
+    example-fmt-pch = final.mkCMakePackage {
+        name = "example-fmt-pch";
+        src = self.outPath + "/tests/data/fmt-pch";
+        target = "main";
+        buildInputs = [ final.fmt ];
+    };
+
+    example-phony = final.mkNinjaPackage {
+        name = "example-phony";
+        src = self.outPath + "/tests/data/phony";
+        target = "all";
+    };
+}

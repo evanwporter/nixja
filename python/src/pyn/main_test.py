@@ -127,7 +127,7 @@ class TestArgs(unittest.TestCase, UnitTestMixin, CheckMixin):
                 description = cc_binary $out
                 command = cc -o $out $in
 
-            build hello : cc_binary hello.c
+            build main : cc_binary hello.c
             """)
         in_files["hello.c"] = ""
         _, out, err = self.check(in_files, expected_return_code=returncode, args=argv)
