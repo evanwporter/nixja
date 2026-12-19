@@ -70,6 +70,9 @@ Result<nix::Derivation> buildDerivation(
     const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
     spdlog::trace("Parsed buildInputs: {} and nativeBuildInputs: {}", buildInputsEnv, nativeBuildInputsEnv);
 
+    const auto nixCCEnv = std::getenv("NIX_CC");
+    spdlog::trace("Parsed NIX_CC: {}", nixCCEnv);
+
     /// Every path in nativeBuildInputs and buildInputs parsed and aggregated
     std::vector<std::string> buildInputs;
     for (const auto* value : { nativeBuildInputsEnv, buildInputsEnv }) {
@@ -79,9 +82,17 @@ Result<nix::Derivation> buildDerivation(
             buildInputs.push_back(input);
     }
 
+    // Add the compiler wrapper path to the buildInputs
+    if (nixCCEnv)
+        buildInputs.push_back(std::string(nixCCEnv));
+    else
+        // Log a warning instead perhaps
+        return Err("$NIX_CC is not set");
+
     // nativeBuildInputs and buildInputs with a bin/ directory. Having a bin/ directory means it
     // should be added ot the path
-    std::vector<std::string> inputBins;
+    std::vector<std::string>
+        inputBins;
     for (const auto& input : buildInputs) {
         if (!store->isInStore(input))
             return Err("Build input is outside the Nix store: {}", input);
@@ -109,9 +120,10 @@ Result<nix::Derivation> buildDerivation(
     if (spec.submitOutputs)
         env["requiredSystemFeatures"] = "builder-rpc-v0";
 
-    // Forward the buildInputs and nativeBuildInputs to child derivations
+    // Forward the buildInputs, nativeBuildInputs and compiler wrapper to child derivations
     env["buildInputs"] = buildInputsEnv ? buildInputsEnv : "";
     env["nativeBuildInputs"] = nativeBuildInputsEnv ? nativeBuildInputsEnv : "";
+    env["NIX_CC"] = nixCCEnv ? nixCCEnv : "";
 
     json outputs = json::object();
     for (const auto& name : spec.outputs) {

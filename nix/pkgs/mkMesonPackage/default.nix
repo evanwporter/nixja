@@ -2,6 +2,7 @@
     lib,
     coreutils,
     findutils,
+    which,
     meson,
     nix,
     ninja,
@@ -39,6 +40,7 @@ let
             nativeBuildInputs = [
                 coreutils
                 findutils
+                which
                 meson
                 nix
                 ninja
