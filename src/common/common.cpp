@@ -126,9 +126,9 @@ Result<nix::Derivation> buildDerivation(
     if (spec.submitOutputs)
         env["requiredSystemFeatures"] = "builder-rpc-v0";
 
-    // // Forward the buildInputs and nativeBuildInputs to child derivations
-    // env["buildInputs"] = buildInputsEnv ? buildInputsEnv : "";
-    // env["nativeBuildInputs"] = nativeBuildInputsEnv ? nativeBuildInputsEnv : "";
+    // Forward the buildInputs and nativeBuildInputs to child derivations
+    env["buildInputs"] = buildInputsEnv ? buildInputsEnv : "";
+    env["nativeBuildInputs"] = nativeBuildInputsEnv ? nativeBuildInputsEnv : "";
 
     json outputs = json::object();
     for (const auto& name : spec.outputs) {
