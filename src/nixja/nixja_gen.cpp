@@ -502,33 +502,37 @@ Result<void> process_compilation_edge(
         outputs.push_back(output_name);
 
         const auto processed = TRY(process_edge(edge, ctx, edge_map));
+
         auto command_inputs = parseCompileCommand(processed.command);
 
-        llvm::BumpPtrAllocator allocator;
-        llvm::StringSaver saver(allocator);
-        llvm::SmallVector<const char*> args;
-        llvm::cl::TokenizeGNUCommandLine(processed.command, saver, args);
-        if (args.empty())
-            return Err("Compilation command is empty");
+        // HACK: This section may not be neccessary
+        {
+            llvm::BumpPtrAllocator allocator;
+            llvm::StringSaver saver(allocator);
+            llvm::SmallVector<const char*> args;
+            llvm::cl::TokenizeGNUCommandLine(processed.command, saver, args);
+            if (args.empty())
+                return Err("Compilation command is empty");
 
-        /// The compiler used. Obtained by parsing the first argument.
-        const fs::path compiler(args.front());
-        if (compiler.is_absolute()) {
-            if (store->isInStore(compiler.string())) {
-                const auto [root, ignored] = store->toStorePath(compiler.string());
-                command_inputs.insert(store->printStorePath(root));
+            /// The compiler used. Obtained by parsing the first argument.
+            const fs::path compiler(args.front());
+            if (compiler.is_absolute()) {
+                if (store->isInStore(compiler.string())) {
+                    const auto [root, ignored] = store->toStorePath(compiler.string());
+                    command_inputs.insert(store->printStorePath(root));
+                }
+            } else if (!compiler.has_parent_path()) {
+                // if it does not have a parent path then its a single command like `gcc`
+                command_inputs.insert(TRY(parse_which(compiler.string(), store)).string());
             }
-        } else if (!compiler.has_parent_path()) {
-            // if it does not have a parent path then its a single command like `gcc`
-            command_inputs.insert(TRY(parse_which(compiler.string(), store)).string());
-        }
 
-        // TODO: do we need to raise an error if its a relative path?
+            // TODO: do we need to raise an error if its a relative path?
 
-        for (const auto& path : command_inputs) {
-            if (store->isInStore(path)) {
-                const auto [root, ignored] = store->toStorePath(path);
-                store_inputs.push_back(std::string(root.to_string()));
+            for (const auto& path : command_inputs) {
+                if (store->isInStore(path)) {
+                    const auto [root, ignored] = store->toStorePath(path);
+                    store_inputs.push_back(std::string(root.to_string()));
+                }
             }
         }
 
