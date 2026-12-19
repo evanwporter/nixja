@@ -46,17 +46,12 @@ Result<nix::Derivation> buildDerivation(
     const auto bash = TRY(parse_which("bash", store));
 
     // TODO: Handle propagateBuildInputs, depsBuildBuild, depsBuildTarget, etc...
+    // TODO: This specifically should be moved to nixja-gen, at the top level then common should just be forwarding this along
 
     const auto buildInputsEnv = std::getenv("buildInputs");
     const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
 
     spdlog::trace("Parsed buildInputs: {} and nativeBuildInputs: {}", buildInputsEnv, nativeBuildInputsEnv);
-
-    /// $NIX_CC is the path to the compiler wrappers created by stdenv.mkDerivation
-    const auto nixCCEnv = std::getenv("NIX_CC");
-
-    // TODO: Combine this log and the previous
-    spdlog::trace("Parsed NIX_CC: {}", nixCCEnv);
 
     /// Every path in nativeBuildInputs and buildInputs parsed and aggregated
     std::vector<std::string> buildInputs;
@@ -67,12 +62,14 @@ Result<nix::Derivation> buildDerivation(
             buildInputs.push_back(input);
     }
 
-    // Add the compiler wrapper path to the buildInputs
-    if (nixCCEnv)
-        buildInputs.push_back(std::string(nixCCEnv));
-    else
-        // Log a warning instead perhaps
-        return Err("$NIX_CC is not set");
+    // Add the compiler and linker wrapper packages
+    // $NIX_CC is the path to the compiler wrappers created by stdenv.mkDerivation
+    for (const auto* name : { "NIX_CC", "NIX_BINTOOLS" }) {
+        if (const auto* value = std::getenv(name))
+            buildInputs.emplace_back(value);
+        else
+            return Err("${} is not set", name);
+    }
 
     // nativeBuildInputs and buildInputs with a bin/ directory. Having a bin/ directory means it
     // should be added ot the path
@@ -105,10 +102,33 @@ Result<nix::Derivation> buildDerivation(
     if (spec.submitOutputs)
         env["requiredSystemFeatures"] = "builder-rpc-v0";
 
-    // Forward the buildInputs, nativeBuildInputs and compiler wrapper to child derivations
-    env["buildInputs"] = buildInputsEnv ? buildInputsEnv : "";
-    env["nativeBuildInputs"] = nativeBuildInputsEnv ? nativeBuildInputsEnv : "";
-    env["NIX_CC"] = nixCCEnv ? nixCCEnv : "";
+    // Forward the initialized Nix build environment to child derivations.
+    // This is every significant env var created inside the mkDerivation.
+    // TODO: we already parsed some of these
+    // TODO: forward PATH too?
+    for (const auto* name : {
+             "buildInputs",
+             "nativeBuildInputs",
+             "NIX_CC",
+             "NIX_BINTOOLS",
+             "NIX_CFLAGS_COMPILE",
+             "NIX_CFLAGS_LINK",
+             "NIX_LDFLAGS",
+             "NIX_HARDENING_ENABLE",
+             "NIX_HARDENING_DISABLE",
+             "CC",
+             "CXX",
+             "AR",
+             "AS",
+             "LD",
+             "NM",
+             "RANLIB",
+             "STRIP",
+             "PKG_CONFIG_PATH",
+         }) {
+        if (const auto* value = std::getenv(name))
+            env[name] = value;
+    }
 
     json outputs = json::object();
     for (const auto& name : spec.outputs) {

@@ -4,7 +4,13 @@ let
 in
 final.mkMesonPackage {
     name = "test-nix";
-    inherit (nix-cli) src sourceRoot buildInputs nativeBuildInputs mesonFlags;
+    inherit (nix-cli)
+        src
+        sourceRoot
+        buildInputs
+        nativeBuildInputs
+        mesonFlags
+        ;
     target = "nix";
 
     # The dependency scanner needs the wrapper's include flags in the command.
