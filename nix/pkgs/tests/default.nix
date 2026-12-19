@@ -47,6 +47,8 @@
         name = "example-cd-script";
         src = self.outPath + "/tests/data/cd-script";
         target = "main";
+        nativeBuildInputs = [ final.gnused ];
+        NIXJA_SRC = [ "${final.gnused}" ];
     };
 
     example-dynamic-deps = final.mkMesonPackage {
