@@ -1,11 +1,10 @@
 {
     pkgs,
-    self,
-    tree-sitter-bash,
+    nixja-src,
 }:
 pkgs.stdenv.mkDerivation {
     name = "nixja-task";
-    src = self;
+    src = nixja-src;
 
     nativeBuildInputs = pkgs.corePackages ++ [
         pkgs.cmake
@@ -25,11 +24,15 @@ pkgs.stdenv.mkDerivation {
         pkgs.llvmPackages_22.clang
         pkgs.llvmPackages_22.clang-unwrapped
         pkgs.tree-sitter
-        (tree-sitter-bash pkgs)
+        pkgs.tree-sitter-bash
     ];
 
     buildFlags = [ "nixja-task" ];
-    cmakeFlags = [ "-DNIXJA_BUILD_TESTS=OFF" ];
+    cmakeFlags = [
+        "-DNIXJA_BUILD_TESTS=OFF"
+        "-DNIXJA_BUILD_COMPONENT=nixja-task"
+
+    ];
 
     installPhase = ''
         					runHook preInstall

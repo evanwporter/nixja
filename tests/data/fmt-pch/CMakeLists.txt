@@ -10,10 +10,10 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 find_package(fmt CONFIG REQUIRED)
 
-add_executable(hello main.cpp)
+add_executable(main main.cpp)
 
-target_link_libraries(hello PRIVATE fmt::fmt)
+target_link_libraries(main PRIVATE fmt::fmt)
 
-target_precompile_headers(hello PRIVATE
+target_precompile_headers(main PRIVATE
     <fmt/format.h>
 )

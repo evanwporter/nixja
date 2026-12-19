@@ -15,11 +15,11 @@ Type "meson setup build"
 Enter
 Sleep 3s
 
-Type "nixja -C build hello"
+Type "nixja -C build main"
 Enter
 Sleep 5s
 
-Type "./result/build/hello"
+Type "./result/build/main"
 Enter
 Sleep 5s
 
@@ -46,10 +46,10 @@ Type ":wq"
 Enter
 Sleep 1s
 
-Type "nixja -C build hello"
+Type "nixja -C build main"
 Enter
 Sleep 5s
 
-Type "./result/build/hello"
+Type "./result/build/main"
 Enter
 Sleep 5s

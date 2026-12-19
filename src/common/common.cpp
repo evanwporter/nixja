@@ -85,10 +85,30 @@ Result<nix::Derivation> buildDerivation(
         find.string());
 
     const auto nixjaSrcEnv = std::getenv("NIXJA_SRCS");
+    const auto buildInputsEnv = std::getenv("buildInputs");
+    const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
+    spdlog::trace("Parsed buildInputs: {} and nativeBuildInputs: {}", buildInputsEnv, nativeBuildInputsEnv);
+
+    std::vector<std::string> buildInputs;
+    for (const auto* value : { nativeBuildInputsEnv, buildInputsEnv }) {
+        std::istringstream stream(value ? value : "");
+        std::string input;
+        while (stream >> input)
+            buildInputs.push_back(input);
+    }
+
+    std::vector<std::string> inputBins;
+    for (const auto& input : buildInputs) {
+        if (!store->isInStore(input))
+            return Err("Build input is outside the Nix store: {}", input);
+        inputBins.push_back((fs::path(input) / "bin").string());
+    }
 
     json env = spec.extraEnv;
     env["name"] = derivation_name;
-    env["PATH"] = spec.path.empty() ? core_path : core_path + ":" + spec.path;
+    const std::string input_path = fmt::format("{}", fmt::join(inputBins, ":"));
+    env["PATH"] = (input_path.empty() ? "" : input_path + ":") + core_path
+        + (spec.path.empty() ? "" : ":" + spec.path);
     env["linkPhase"] = spec.linkPhase;
     // Link phases can exceed the operating system's per-environment-variable
     // limit for large scan batches. Nix writes this value to a builder file.
@@ -101,6 +121,8 @@ Result<nix::Derivation> buildDerivation(
 
     // Forward the NIXJA_SRC to child derivations
     env["NIXJA_SRCS"] = nixjaSrcEnv ? nixjaSrcEnv : "";
+    env["buildInputs"] = buildInputsEnv ? buildInputsEnv : "";
+    env["nativeBuildInputs"] = nativeBuildInputsEnv ? nativeBuildInputsEnv : "";
 
     json outputs = json::object();
     for (const auto& name : spec.outputs) {
@@ -120,13 +142,16 @@ Result<nix::Derivation> buildDerivation(
         find.filename().string(),
     });
 
+    for (const auto& input : buildInputs) {
+        const auto [root, subpath] = store->toStorePath(input);
+        inputSrcs.push_back(std::string(root.to_string()));
+    }
+
     for (const auto& input : spec.inputSrcs)
         inputSrcs.push_back(input);
 
     for (const auto& input : parseEnvList(nixjaSrcEnv)) {
         if (!store->isInStore(input))
-            // TODO: Perhaps replace with a warning and continue statement
-            // TODO: Remove everything but the store path
             return Err("NIXJA_SRCS input is outside the Nix store: {}", input);
         inputSrcs.push_back(input);
     }
@@ -237,7 +262,8 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         outputs += shell_quote(output.string()) + " ";
 
     return fmt::format(
-        "{} -i {} -o {} -C {}{}{} -- {}",
+        "mkdir -p {0} && cd {0} && {1} -i {2} -o {3} -C {4}{5}{6} -- {7}",
+        shell_quote(spec.source_root.string()),
         shell_quote(task_command.string()),
         inputs,
         outputs,
