@@ -45,6 +45,8 @@ Result<nix::Derivation> buildDerivation(
     // TODO: Do I really need to parse_which of every single one?
     const auto bash = TRY(parse_which("bash", store));
 
+    // TODO: Handle propagateBuildInputs, depsBuildBuild, depsBuildTarget, etc...
+
     const auto buildInputsEnv = std::getenv("buildInputs");
     const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
 
