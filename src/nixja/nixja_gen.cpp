@@ -194,158 +194,6 @@ bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char
     return compiler_jobs == 1;
 }
 
-std::string_view node_text(TSNode node, std::string_view source) {
-    const auto start = ts_node_start_byte(node);
-    const auto end = ts_node_end_byte(node);
-    return source.substr(start, end - start);
-}
-
-void collect_commands(const TSNode node, const std::string_view source, std::vector<CommandInvocation>& commands) {
-    if (std::string_view(ts_node_type(node)) == "command") {
-        const auto name = ts_node_child_by_field_name(node, "name", 4);
-
-        if (!ts_node_is_null(name)) {
-            commands.push_back({
-                .program = node_text(name, source),
-                .command = node_text(node, source),
-                .program_offset = ts_node_start_byte(name),
-            });
-        }
-    }
-
-    for (uint32_t i = 0; i < ts_node_named_child_count(node); ++i) {
-        collect_commands(
-            ts_node_named_child(node, i),
-            source,
-            commands);
-    }
-}
-
-/// Given a generic NINJA command, we parse all the possible NIX STORE paths from it
-/// Local and store executable dependencies are recorded without changing the command.
-/// TODO: Parse the complex shell syntax like program1 && program2
-/// TODO: Rework to flow better & DRY
-Result<Command> parseCommand(
-    const std::string& command,
-    const BuildContext& ctx,
-    const std::unordered_set<std::string>& generated_inputs) {
-    TSParser* parser = ts_parser_new();
-
-    if (!parser)
-        return Err("Failed to create treesitter parser");
-
-    if (!ts_parser_set_language(parser, tree_sitter_bash())) {
-        ts_parser_delete(parser);
-        return Err("Failed to set bash language in treesitter");
-    }
-
-    TSTree* tree = ts_parser_parse_string(
-        parser,
-        nullptr,
-        command.data(),
-        command.size());
-
-    if (!tree) {
-        ts_parser_delete(parser);
-        return Err("Failed to parse bash command");
-    }
-
-    const TSNode root = ts_tree_root_node(tree);
-
-    if (ts_node_has_error(root)) {
-        ts_tree_delete(tree);
-        ts_parser_delete(parser);
-        return Err("Invalid bash command");
-    }
-
-    std::vector<CommandInvocation> commands;
-
-    collect_commands(root, command, commands);
-
-    // CommandInvocation only references the original command string.
-    // We no longer need the tree or parser.
-    ts_tree_delete(tree);
-    ts_parser_delete(parser);
-
-    Command result {
-        .command = command,
-        .inputSrcs = { },
-    };
-
-    for (const auto& invocation : commands) {
-        const std::string program(invocation.program);
-        const fs::path programPath(program);
-
-        // `:` is a no-op
-        if (program == "cd" || program == ":")
-            continue;
-
-        // Collect include and library paths for each command.
-        // TODO: Do we need to make sure its a compile command first
-        // TODO: Can we fold this into rework command paths
-        auto paths = parseCompileCommand(
-            std::string(invocation.command));
-
-        result.inputSrcs.insert(paths.begin(), paths.end());
-
-        // Check if programPath is something like ./generated_path or /project/thing/generator.
-        // A command like gcc or clang will skip this.
-        if (programPath.is_absolute() || programPath.has_parent_path()) {
-            // A preceding cd can change the directory used to resolve a relative
-            // executable. Ninja inputs provide the files needed by the edge.
-            if (!programPath.is_absolute())
-                continue;
-            const auto path = TRY(normalize_path(programPath, ctx.source_root, ctx.build_root, ctx.store));
-
-            // Check if this program is a ninja generated input (ie: its created by another command)
-            if (generated_inputs.contains(path.generic_string())) {
-
-                // We use validate output path because the path may not exist yet.
-                TRY(validate_output_path(path, ctx.source_root, ctx.build_root, ctx.store));
-
-                continue;
-            }
-
-            TRY(validate_input_path(path, ctx.source_root, ctx.build_root, ctx.store));
-
-            // Absolute executable already in the Nix store.
-            if (path.is_absolute()) {
-                const auto [storePath, _] = ctx.store->toStorePath(path.string());
-
-                result.inputSrcs.insert(
-                    ctx.store->printStorePath(storePath));
-            }
-
-            else {
-
-                // Absolute executable is not in the nix store, but located at a path under source_root.
-                // We need to add it to the nix store.
-
-                const auto imported = TRY(add_input_to_store(
-                    path,
-                    ctx.store,
-                    ctx.source_root,
-                    ctx.build_root));
-                const std::string store_path = imported.source_store_path.string();
-
-                result.inputSrcs.insert(store_path);
-            }
-
-        } else {
-
-            // Bare executable name, e.g. clang++, gcc, python3
-            const fs::path path = TRY(parse_which(program, ctx.store));
-
-            const auto [storePath, subPath] = ctx.store->toStorePath(path.string());
-
-            result.inputSrcs.insert(
-                ctx.store->printStorePath(storePath));
-        }
-    }
-
-    return result;
-}
-
 // Phony processing
 // Original graph                  Expanded graph
 //
@@ -460,7 +308,7 @@ struct ProcessedEdge {
     std::vector<fs::path> outputs;
     std::vector<StoreFile> generated_inputs;
     std::unordered_set<std::string> store_inputs;
-    Command command;
+    std::string command;
 };
 
 Result<ProcessedEdge> process_edge(
@@ -512,13 +360,7 @@ Result<ProcessedEdge> process_edge(
         TRY(validate_output_path(path, ctx.source_root, ctx.build_root, store));
         result.outputs.push_back(path);
     }
-    result.command = TRY(parseCommand(edge->EvaluateCommand(), ctx, generated_paths));
-    for (const auto& path : result.command.inputSrcs) {
-        if (store->isInStore(path)) {
-            const auto [root, subpath] = store->toStorePath(path);
-            result.store_inputs.insert(fs::path(store->printStorePath(root)).filename().string());
-        }
-    }
+    result.command = edge->EvaluateCommand();
     return result;
 }
 
@@ -571,7 +413,7 @@ Result<void> process_static_edge(
             task_spec.outputs.push_back(path);
     task_spec.source_root = source_root;
     task_spec.build_relative = build_relative;
-    task_spec.command = processed.command.command;
+    task_spec.command = processed.command;
 
     const fs::path task_command = NIXJA_TASK_PATH;
     const auto [task_store_path, _] = store->toStorePath(task_command.string());
@@ -698,12 +540,12 @@ Result<void> process_compilation_edge(
             { "directory", (source_root / build_relative).lexically_normal().string() },
 
             /// Inputs found by parsing the command
-            { "nixja_inputs", processed.command.inputSrcs },
+            { "nixja_inputs", processed.command },
 
             { "nixja_ninja_inputs", ninja_inputs },
             { "file", ninja_inputs[0] },
             { "output", edge->outputs_.front()->path() },
-            { "command", processed.command.command },
+            { "command", processed.command },
             { "nixja_output", output_name },
             { "nixja_outputs", edge_outputs },
             { "description", edge->GetBinding("description") },
