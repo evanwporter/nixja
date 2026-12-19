@@ -87,6 +87,8 @@ Result<nix::Derivation> buildDerivation(
     const auto nixjaSrcEnv = std::getenv("NIXJA_SRCS");
     const auto buildInputsEnv = std::getenv("buildInputs");
     const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
+    spdlog::trace("Parsed buildInputs: {} and nativeBuildInputs: {}", buildInputsEnv, nativeBuildInputsEnv);
+
     std::vector<std::string> buildInputs;
     for (const auto* value : { nativeBuildInputsEnv, buildInputsEnv }) {
         std::istringstream stream(value ? value : "");
