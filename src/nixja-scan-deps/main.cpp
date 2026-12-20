@@ -109,7 +109,6 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
 
         json scan_database = database;
 
-        // HACK: This entire block is unnecessary if we use the nix build
         {
             // Add some stuff to each entry of the database
             for (auto& entry : scan_database) {
@@ -134,6 +133,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 entry["arguments"] = std::move(args);
             }
         }
+
         ScanOptions scan_options;
         // Dependency-directives scanning omits files referenced by #embed.
         scan_options.mode = clang::dependencies::ScanningMode::CanonicalPreprocessing;

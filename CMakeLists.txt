@@ -76,23 +76,3 @@ if(NIXJA_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
-set(EXAMPLE_BINARIES)
-foreach(target IN ITEMS nixja nixja-scan-deps nixja-task)
-    if(NOT TARGET ${target})
-        continue()
-    endif()
-    set(example_binary "${CMAKE_SOURCE_DIR}/tests/data/${target}")
-    add_custom_command(
-        OUTPUT "${example_binary}"
-        COMMAND ${CMAKE_COMMAND} -E rm -f "${example_binary}"
-        COMMAND ${CMAKE_COMMAND} -E create_hardlink
-            "$<TARGET_FILE:${target}>" "${example_binary}"
-        DEPENDS ${target}
-        VERBATIM
-    )
-    list(APPEND EXAMPLE_BINARIES "${example_binary}")
-endforeach()
-
-add_custom_target(refresh-example-binaries ALL
-    DEPENDS ${EXAMPLE_BINARIES}
-)

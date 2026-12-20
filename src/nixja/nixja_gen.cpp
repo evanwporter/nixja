@@ -183,6 +183,7 @@ bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char
 
     if (!C || C->containsError())
         return false;
+
     size_t compiler_jobs = 0;
     for (const auto& job : C->getJobs()) {
         const auto& job_args = job.getArguments();

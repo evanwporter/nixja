@@ -43,8 +43,7 @@ Result<nix::Derivation> buildDerivation(
 
     const std::string derivation_name = nixja_store_name(spec.name, spec.storeNamePrefix);
 
-    /// Core packages which every nixja* must have at access to at runtime
-    // TODO: Do I really need to parse_which of every single one?
+    /// Exact absolute path of bash
     const auto bash = TRY(parse_which("bash", store));
 
     // TODO: Handle propagateBuildInputs, depsBuildBuild, depsBuildTarget, etc...
@@ -298,6 +297,7 @@ Result<void> validate_input_path(
     const auto canonical_root = fs::canonical(source_root, ec);
     if (ec)
         return Err("Cannot resolve source root '{}': {}", source_root.string(), ec.message());
+
     const auto canonical = fs::canonical(absolute, ec);
 
     if (ec)
