@@ -18,6 +18,8 @@ The rules for doing so are:
 
 * Files get symlinked
 
-    `/nix/store/.../src/main.cpp` -> `$NIX_BUILD_TOP/src/main.cpp`
+    `/nix/store/...src_main.cpp` -> `$NIX_BUILD_TOP/src/main.cpp`
 
 Doing it this way ensures that each directory is still writable.
+
+`nixja-task` is provided with the store path to the file and the relative path.
