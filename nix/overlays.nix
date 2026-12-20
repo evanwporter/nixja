@@ -35,6 +35,7 @@
             mkMesonPackage = final.callPackage ./pkgs/mkMesonPackage { };
             mkCMakePackage = final.callPackage ./pkgs/mkCMakePackage { };
             mkNinjaPackage = final.callPackage ./pkgs/mkNinjaPackage { };
+            mkKatiDerivation = final.callPackage ./pkgs/mkKatiDerivation { };
 
             corePackages = with final; [
                 bash

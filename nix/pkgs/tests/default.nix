@@ -5,6 +5,12 @@
     test-nix = import ./nix.nix final;
     test-nixja = import ./nixja.nix final;
 
+    example-kati = final.mkKatiDerivation {
+        name = "example-kati";
+        src = self.outPath + "/tests/data/kati";
+        target = "main";
+    };
+
     example-hello = final.mkMesonPackage {
         name = "example-hello";
         src = self.outPath + "/tests/data/hello";

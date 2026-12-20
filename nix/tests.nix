@@ -4,6 +4,10 @@
         { pkgs, ... }:
         let
             examples = {
+                kati = {
+                    executable = "main";
+                    expected = "Hello from Kati!";
+                };
                 hello = {
                     expected = "Hello dynamic derivations!";
                 };
