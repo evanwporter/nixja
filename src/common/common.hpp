@@ -147,6 +147,9 @@ struct TaskSpec {
     bool phony = false;
 };
 
+/// Render a shell command that stages a source tree with writable directories.
+std::string make_source_tree_command(const std::filesystem::path& source_tree, const std::filesystem::path& source_root);
+
 /// Render the Bash builder command for a TaskSpec.
 std::string make_task_command(const TaskSpec& spec, const std::filesystem::path& task_command);
 

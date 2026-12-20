@@ -494,17 +494,7 @@ Result<void> process_compilation_edge(
     /// also exists (and is writable) in this nested sandbox. Reconstruct the
     /// source tree at that exact path so the compilation database, scanner and
     /// tasks all agree on one absolute root.
-    std::string linkPhase = fmt::format(
-        "mkdir -p \"{1}\"; (cd {0}; "
-        /// Visit every directory and creates the same directory tree
-        /// under source_root. Those directories are real and writable.
-        "find . -type d -exec mkdir -p \"{1}/{{}}\" \\; ; "
-        /// Visits every non directory—regular files and symlinks and creates
-        /// a symlink at the matching path under source_root, pointing back
-        /// to the immutable source-store file.
-        "find . ! -type d -exec ln -s \"{0}/{{}}\" \"{1}/{{}}\" \\;); ",
-        source_store_path,
-        source_root.string());
+    std::string linkPhase = make_source_tree_command(source_store_path, source_root) + "\n";
     for (const Edge* edge : edges) {
         if (edge->inputs_.empty() || edge->outputs_.empty())
             return Err("Compilation edge {} has no input or output", edge->id_);
