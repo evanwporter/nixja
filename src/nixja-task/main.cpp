@@ -68,6 +68,9 @@ Result<void> stageDirectory(const fs::path& source, const fs::path& destination)
 
 /// Handles missing directories and directories that are themselves symlinks
 /// TODO: Not 100% sure why this is needed.
+/// TODO: This is needed to handle symlinked directories, which should not be staged right (they should just be symlinked)
+/// But what really needs to happen is to handle symlinks better yk. Like in StoreFile I need to track whether a file is a symlink
+/// if it is, then I record that symlink connection, and I relink it here.
 Result<void> prepareInputParent(const fs::path& root, const fs::path& relative) {
     fs::path current = root;
     for (const auto& component : relative.parent_path()) {
