@@ -392,7 +392,8 @@ Result<EntryType> classify_input(const fs::path& path) {
 // TODO: Check if I really need to return a StoreFile
 // TODO: Keep track of which has been added since symlinks can be attempted to get added twice
 // TODO: I need to track symlinks, this is slightly different since it requires
-// Track the source and destination.
+// Track the source and destination. And then I just recreate that symlink rather than adding it to
+// the store and stuff.
 Result<StoreFile> add_input_to_store(
     const fs::path& path,
     const nix::ref<nix::Store>& store,
