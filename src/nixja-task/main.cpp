@@ -49,7 +49,7 @@ Result<void> stageDirectory(const fs::path& source, const fs::path& destination)
     // location under destination, and creates folders where needed.
     // For example:
     //   src -> /nix/store/.../src/
-    //   src/main.cpp -> /nix/store/.../src/main.cpp
+    //   src/main.cpp -> /nix/store/...-src_main.cpp
     for (const auto& entry : entries) {
         const auto target = destination / entry.path().filename();
         const auto status = entry.symlink_status(ec);
