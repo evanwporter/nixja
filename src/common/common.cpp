@@ -115,6 +115,8 @@ Result<nix::Derivation> buildDerivation(
     env["outputs"] = fmt::format("{}", fmt::join(spec.outputs, " "));
     if (spec.submitOutputs)
         env["requiredSystemFeatures"] = "builder-rpc-v0";
+    else
+        env.erase("requiredSystemFeatures");
 
     json outputs = json::object();
     for (const auto& name : spec.outputs) {
