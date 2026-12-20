@@ -85,12 +85,15 @@ Result<nix::Derivation> buildDerivation(
     }
 
     json env = json::object();
+
+    // Forward the initialized Nix build environment to child derivations.
     for (char** entry = environ; *entry; ++entry) {
         const std::string_view variable(*entry);
         const auto separator = variable.find('=');
         if (separator != std::string_view::npos)
             env[std::string(variable.substr(0, separator))] = std::string(variable.substr(separator + 1));
     }
+
     if (!spec.extraEnv.is_null())
         env.update(spec.extraEnv);
 
