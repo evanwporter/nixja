@@ -60,6 +60,7 @@ jobs:
                     - example-fmt-pch
                     # - example-phony
                     - test-ninja
+                    - test-clang
                     - test-nix
                     - test-nixja
         steps:
