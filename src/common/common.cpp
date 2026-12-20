@@ -17,6 +17,8 @@
 #include <fmt/format.h>
 #include <fmt/ranges.h>
 
+extern char** environ;
+
 namespace fs = std::filesystem;
 
 std::string nixja_store_name(const std::string_view name, const std::string_view prefix) {
@@ -82,8 +84,25 @@ Result<nix::Derivation> buildDerivation(
         inputBins.push_back((fs::path(input) / "bin").string());
     }
 
-    /// Extra env variables that shall be passed to the derivation
-    json env = spec.extraEnv;
+    json env = json::object();
+
+    // Forward the initialized Nix build environment to child derivations.
+    for (char** entry = environ; *entry; ++entry) {
+        const std::string_view variable(*entry);
+        const auto separator = variable.find('=');
+        if (separator != std::string_view::npos)
+            env[std::string(variable.substr(0, separator))] = std::string(variable.substr(separator + 1));
+    }
+
+    if (!spec.extraEnv.is_null())
+        env.update(spec.extraEnv);
+
+    // Output paths belong to this derivation, not its parent.
+    env.erase("out");
+    env.erase("requiredSystemFeatures");
+
+    for (const auto& output : spec.outputs)
+        env.erase(output);
 
     env["name"] = derivation_name;
 
@@ -101,34 +120,6 @@ Result<nix::Derivation> buildDerivation(
     env["outputs"] = fmt::format("{}", fmt::join(spec.outputs, " "));
     if (spec.submitOutputs)
         env["requiredSystemFeatures"] = "builder-rpc-v0";
-
-    // Forward the initialized Nix build environment to child derivations.
-    // This is every significant env var created inside the mkDerivation.
-    // TODO: we already parsed some of these
-    // TODO: forward PATH too?
-    for (const auto* name : {
-             "buildInputs",
-             "nativeBuildInputs",
-             "NIX_CC",
-             "NIX_BINTOOLS",
-             "NIX_CFLAGS_COMPILE",
-             "NIX_CFLAGS_LINK",
-             "NIX_LDFLAGS",
-             "NIX_HARDENING_ENABLE",
-             "NIX_HARDENING_DISABLE",
-             "CC",
-             "CXX",
-             "AR",
-             "AS",
-             "LD",
-             "NM",
-             "RANLIB",
-             "STRIP",
-             "PKG_CONFIG_PATH",
-         }) {
-        if (const auto* value = std::getenv(name))
-            env[name] = value;
-    }
 
     json outputs = json::object();
     for (const auto& name : spec.outputs) {
