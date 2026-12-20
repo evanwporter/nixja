@@ -411,6 +411,8 @@ Result<StoreFile> add_input_to_store(
     const auto file = fs::canonical(absolute);
 
     try {
+        // We use file here so we create a duped entry in the store (ie: one
+        // for the base file and one for the symlink)
         const auto stored = store->addToStore(
             nixja_store_name(
                 file.filename().string(),
@@ -420,6 +422,7 @@ Result<StoreFile> add_input_to_store(
 
         return StoreFile {
             .source_store_path = store->printStorePath(stored),
+            // We use absolute here to ensure that the symlinked file is created
             .file_relative = absolute.lexically_relative(source_root),
             .type = TRY(classify_input(absolute)),
         };

@@ -67,6 +67,7 @@ Result<void> stageDirectory(const fs::path& source, const fs::path& destination)
 }
 
 /// Handles missing directories and directories that are themselves symlinks
+/// TODO: Not 100% sure why this is needed.
 Result<void> prepareInputParent(const fs::path& root, const fs::path& relative) {
     fs::path current = root;
     for (const auto& component : relative.parent_path()) {
@@ -117,7 +118,11 @@ Result<void> linkPhase(
             std::error_code error;
             std::filesystem::remove(destination, error);
             if (error)
-                return Err("Cannot replace staged input '{}' from '{}': {}", destination.string(), store_file.source_store_path.string(), error.message());
+                return Err(
+                    "Cannot replace staged input '{}' from '{}': {}",
+                    destination.string(),
+                    store_file.source_store_path.string(),
+                    error.message());
             TRY_EC(fs::create_symlink(store_file.source_store_path, destination));
         }
     }
