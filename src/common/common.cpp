@@ -233,15 +233,24 @@ static std::string shell_quote(std::string_view value) {
     return result + "'";
 }
 
+std::string make_source_tree_command(const fs::path& source_tree, const fs::path& source_root) {
+    return fmt::format(
+        "mkdir -p {1} && (cd {0} && "
+        /// Visit every directory and creates the same directory tree
+        /// under source_root. Those directories are real and writable.
+        "find . -type d -exec mkdir -p {1}/'{{}}' \\; && "
+        /// Visits every non directory—regular files and symlinks and creates
+        /// a symlink at the matching path under source_root, pointing back
+        /// to the immutable source-store file.
+        "find . ! -type d -exec ln -s {0}/'{{}}' {1}/'{{}}' \\;)",
+        shell_quote(source_tree.string()),
+        shell_quote(source_root.string()));
+}
+
 std::string make_task_command(const TaskSpec& spec, const fs::path& task_command) {
-    std::string stage_source;
-    if (!spec.source_tree.empty()) {
-        stage_source = fmt::format(
-            "mkdir -p {1} && (cd {0} && "
-            "find . -type d -exec mkdir -p {1}/'{{}}' \\; && "
-            "find . ! -type d -exec ln -s {0}/'{{}}' {1}/'{{}}' \\;) && ",
-            shell_quote(spec.source_tree.string()), shell_quote(spec.source_root.string()));
-    }
+    const std::string stage_source = spec.source_tree.empty()
+        ? ""
+        : make_source_tree_command(spec.source_tree, spec.source_root) + " && ";
     std::string inputs;
     for (const auto& input : spec.inputs)
         inputs += shell_quote(input.source_store_path.string() + ":" + input.file_relative.string()) + " ";
