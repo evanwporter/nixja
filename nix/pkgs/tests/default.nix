@@ -4,6 +4,7 @@
     test-ninja = import ./ninja.nix final;
     test-nix = import ./nix.nix final;
     test-nixja = import ./nixja.nix final;
+    test-clang = import ./clang.nix final;
 
     example-kati = final.mkKatiDerivation {
         name = "example-kati";

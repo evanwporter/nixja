@@ -74,6 +74,13 @@
                     )
                 ) examples
                 // {
+                    test-clang = pkgs.runCommand "nixja-test-clang-check" {
+                        built = pkgs.test-clang.target;
+                    } ''
+                        "$built/build/bin/clang" --version > actual
+                        grep -F 'clang version ${pkgs.llvmPackages_22.clang-unwrapped.version}' actual
+                        touch "$out"
+                    '';
                     test-ninja = pkgs.runCommand "nixja-test-ninja-check" {
                         built = pkgs.test-ninja.target;
                     } ''
