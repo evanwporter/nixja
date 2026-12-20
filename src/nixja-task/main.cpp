@@ -262,11 +262,6 @@ Result<void> nixja_task(
     if (exec_only && !outputs.empty())
         return Err("--exec-only does not accept task outputs");
 
-    if (phony && exec_only)
-        return Err("--phony and --exec-only are mutually exclusive");
-    if (exec_only && !outputs.empty())
-        return Err("--exec-only does not accept task outputs");
-
     if (phony)
         // Phony edges can skip the link, build and fixup phase, and instead just install
         // directly from the inputs
