@@ -66,6 +66,31 @@ Result<void> stageDirectory(const fs::path& source, const fs::path& destination)
     return { };
 }
 
+Result<void> prepareInputParent(const fs::path& root, const fs::path& relative) {
+    fs::path current = root;
+    for (const auto& component : relative.parent_path()) {
+        if (component == ".")
+            continue;
+        current /= component;
+        std::error_code error;
+        const auto status = std::filesystem::symlink_status(current, error);
+        if (error && error != std::errc::no_such_file_or_directory)
+            return Err("Cannot inspect input directory '{}': {}", current.string(), error.message());
+        if (std::filesystem::is_symlink(status)) {
+            const auto source = std::filesystem::canonical(current, error);
+            if (error)
+                return Err("Cannot resolve input directory '{}': {}", current.string(), error.message());
+            if (!std::filesystem::is_directory(source))
+                return Err("Input parent '{}' is not a directory", current.string());
+            TRY_EC(fs::remove(current));
+            TRY(stageDirectory(source, current));
+        } else {
+            TRY_EC(fs::create_directories(current));
+        }
+    }
+    return { };
+}
+
 /**
  * @brief Links all the necessary files from the nix store to the path under source_root.
  *
@@ -81,7 +106,7 @@ Result<void> linkPhase(
     TRY_EC(fs::create_directories(source_root));
     for (const auto& store_file : inputs) {
         const auto destination = source_root / store_file.file_relative;
-        TRY_EC(fs::create_directories(destination.parent_path()));
+        TRY(prepareInputParent(source_root, store_file.file_relative));
 
         // Inputs produced by an earlier edge replace a source-tree symlink at
         // the same location.
