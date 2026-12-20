@@ -367,6 +367,28 @@ Result<void> validate_output_path(
     return { };
 }
 
+Result<EntryType> classify_input(const fs::path& path) {
+    std::error_code ec;
+    const auto status = fs::symlink_status(path, ec);
+
+    if (ec)
+        return Err(
+            "Cannot inspect '{}': {}",
+            path.string(),
+            ec.message());
+
+    if (fs::is_symlink(status))
+        return EntryType::Symlink;
+
+    if (fs::is_regular_file(status))
+        return EntryType::File;
+
+    if (fs::is_directory(status))
+        return EntryType::Directory;
+
+    return Err("Unsupported input type: {}", path.string());
+}
+
 // TODO: Check if I really need to return a StoreFile
 // TODO: Keep track of which has been added since symlinks can be attempted to get added twice
 Result<StoreFile> add_input_to_store(
@@ -399,6 +421,7 @@ Result<StoreFile> add_input_to_store(
         return StoreFile {
             .source_store_path = store->printStorePath(stored),
             .file_relative = absolute.lexically_relative(source_root),
+            .type = TRY(classify_input(absolute)),
         };
     } catch (const std::exception& error) {
         /// TODO: figure what here might throw
