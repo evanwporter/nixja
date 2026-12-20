@@ -88,7 +88,10 @@ Result<void> linkPhase(
         if (TRY_EC(fs::is_directory(store_file.source_store_path))) {
             TRY(stageDirectory(store_file.source_store_path, destination));
         } else {
-            TRY_EC(fs::remove(destination));
+            std::error_code error;
+            std::filesystem::remove(destination, error);
+            if (error)
+                return Err("Cannot replace staged input '{}' from '{}': {}", destination.string(), store_file.source_store_path.string(), error.message());
             TRY_EC(fs::create_symlink(store_file.source_store_path, destination));
         }
     }
