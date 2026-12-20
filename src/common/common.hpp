@@ -126,9 +126,6 @@ struct StoreFile {
 struct TaskSpec {
     std::vector<StoreFile> inputs;
 
-    /// Optional snapshot to stage before overlaying individual inputs.
-    std::filesystem::path source_tree;
-
     std::vector<std::filesystem::path> outputs;
 
     /// Absolute source root. Inputs are linked under it, and the command runs
@@ -145,10 +142,8 @@ struct TaskSpec {
     std::string description;
 
     bool phony = false;
+    bool exec_only = false;
 };
-
-/// Render a shell command that stages a source tree with writable directories.
-std::string make_source_tree_command(const std::filesystem::path& source_tree, const std::filesystem::path& source_root);
 
 /// Render the Bash builder command for a TaskSpec.
 std::string make_task_command(const TaskSpec& spec, const std::filesystem::path& task_command);

@@ -36,7 +36,28 @@ Result<StoreFile> parseStoreFile(const std::string& input) {
     };
 }
 
-// TODO: This can be made simpler
+// Directory inputs must remain writable containers: another input may be
+// staged below them, including a generated file that replaces a source file.
+Result<void> stageDirectory(const fs::path& source, const fs::path& destination) {
+    TRY_EC(fs::create_directories(destination));
+    std::error_code ec;
+    std::filesystem::directory_iterator entries(source, ec);
+    if (ec)
+        return Err("Cannot read input directory '{}': {}", source.string(), ec.message());
+    for (const auto& entry : entries) {
+        const auto target = destination / entry.path().filename();
+        const auto status = entry.symlink_status(ec);
+        if (ec)
+            return Err("Cannot inspect input '{}': {}", entry.path().string(), ec.message());
+        if (std::filesystem::is_directory(status)) {
+            TRY(stageDirectory(entry.path(), target));
+        } else {
+            TRY_EC(fs::remove(target));
+            TRY_EC(fs::create_symlink(entry.path(), target));
+        }
+    }
+    return { };
+}
 
 /**
  * @brief Links all the necessary files from the nix store to the path under source_root.
@@ -56,8 +77,12 @@ Result<void> linkPhase(
         TRY_EC(fs::create_directories(destination.parent_path()));
         // Inputs produced by an earlier edge replace a source-tree symlink at
         // the same location.
-        TRY_EC(fs::remove(destination));
-        TRY_EC(fs::create_symlink(store_file.source_store_path, destination));
+        if (TRY_EC(fs::is_directory(store_file.source_store_path))) {
+            TRY(stageDirectory(store_file.source_store_path, destination));
+        } else {
+            TRY_EC(fs::remove(destination));
+            TRY_EC(fs::create_symlink(store_file.source_store_path, destination));
+        }
     }
 
     TRY_EC(fs::create_directories(source_root / build_relative));
@@ -110,6 +135,9 @@ Result<void> buildPhase(
 
     if (status == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
         return Err("[nixja-task] Command failed: {}\n{}", command, logs);
+
+    if (!logs.empty())
+        spdlog::info("{}", logs);
 
     return { };
 }
@@ -214,7 +242,8 @@ Result<void> nixja_task(
     const fs::path& build_relative,
     const std::string& command,
     const std::string& description,
-    bool phony) {
+    const bool phony,
+    const bool exec_only) {
 
     spdlog::debug("Build relative: {}", build_relative.string());
     spdlog::debug("Command: {}", command);
@@ -227,6 +256,16 @@ Result<void> nixja_task(
 
     for (const auto& output : outputs)
         spdlog::debug("Expected output: {}", output.string());
+
+    if (phony && exec_only)
+        return Err("--phony and --exec-only are mutually exclusive");
+    if (exec_only && !outputs.empty())
+        return Err("--exec-only does not accept task outputs");
+
+    if (phony && exec_only)
+        return Err("--phony and --exec-only are mutually exclusive");
+    if (exec_only && !outputs.empty())
+        return Err("--exec-only does not accept task outputs");
 
     if (phony)
         // Phony edges can skip the link, build and fixup phase, and instead just install
@@ -243,8 +282,14 @@ Result<void> nixja_task(
     spdlog::debug("Starting link phase");
     TRY(linkPhase(store_files, source_root, build_relative));
 
+    log_build_tree(source_root);
+
     spdlog::debug("Starting build phase");
     TRY(buildPhase(store_files, outputs, source_root, build_relative, description, command));
+
+    if (exec_only)
+        return { };
+
     spdlog::debug("Starting fixup phase");
     TRY(fixupPhase(store_files, outputs));
 
@@ -270,6 +315,7 @@ int main(int argc, char* argv[]) {
     /// The Ninja working directory relative to project_root.
     fs::path build_relative = ".";
     bool phony = false;
+    bool exec_only = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -278,6 +324,8 @@ int main(int argc, char* argv[]) {
             break;
         else if (arg == "--phony") {
             phony = true;
+        } else if (arg == "--exec-only") {
+            exec_only = true;
         } else if (arg == "-i") {
             current_list = &inputs;
         } else if (arg == "-o") {
@@ -319,7 +367,8 @@ int main(int argc, char* argv[]) {
         build_relative,
         command,
         description,
-        phony);
+        phony,
+        exec_only);
 
     if (!result) {
         std::cerr << result.error() << '\n';
