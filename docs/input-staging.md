@@ -6,16 +6,6 @@ Nixja, nixja-scan-deps, nixja-task all are called from the same absolute directo
 
 This is important because it ensures that a command that works in nixja will work in nixja-task.
 
-```
-  $NIX_BUILD_TOP/              # commonly /build in a Nix sandbox
-  └── DIR/                     # reconstructed source root
-      ├── src/                 # real, writable directory
-      │   └── main.cpp -> /nix/store/.../src/main.cpp
-      └── build/               # real, writable build directory
-          └── generated.h -> /nix/store/.../build/generated.h
-
-```
-
 Staging is done wholly through nixja-task. We provide nixja-task with a set of inputs (which can be directories or files) and it is responsible for placing them in the correct location under `$NIX_BUILD_TOP`.
 
 The rules for doing so are:
