@@ -103,6 +103,6 @@
         name = "example-static-explicit-inputs";
         src = self.outPath + "/tests/data/static-source";
         target = "explicit.txt";
-        staticExplicitInputsOnly = true;
+        NIXJA_STATIC_EXPLICIT_INPUTS_ONLY = 1;
     };
 }
