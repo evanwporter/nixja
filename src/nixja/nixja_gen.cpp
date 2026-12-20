@@ -561,12 +561,11 @@ Result<void> process_compilation_edge(
 
     spdlog::debug("Creating compilation database at {}", db_path);
 
+    task_spec.command = fmt::format("\"{}\" -C \"{}\" \"{}\"", NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path);
+
     /// Create the derivation that will run nixja-scan-deps, and generate a bunch of mini derivations.
     /// The output of this is a derivation with multiple output possibilities. By output possibility I mean
     /// "out".
-    task_spec.command = fmt::format("\"{}\" -C \"{}\" \"{}\"",
-        NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path);
-
     const DerivationSpec spec {
         .name = "compile-scan-batch",
         .storeNamePrefix = "nixja-gen",
