@@ -48,7 +48,7 @@ Result<void> stageDirectory(const fs::path& source, const fs::path& destination)
     // Iterates through every file and folder under `source` and symlinks the files to a
     // location under destination, and creates folders where needed.
     // For example:
-    //   src -> /nix/store/.../src/ (this is created from scratch)
+    //   src -> /nix/store/.../src/
     //   src/main.cpp -> /nix/store/.../src/main.cpp
     for (const auto& entry : entries) {
         const auto target = destination / entry.path().filename();
