@@ -115,12 +115,20 @@ struct DerivationSpec {
     json extraEnv;
 };
 
+enum class EntryType {
+    File,
+    Directory,
+    Symlink
+};
+
 struct StoreFile {
     /// The path of the file in the nix store
     std::filesystem::path source_store_path;
 
     /// The path of the the file relative to the source root
     std::filesystem::path file_relative;
+
+    EntryType type = EntryType::File;
 };
 
 struct TaskSpec {
