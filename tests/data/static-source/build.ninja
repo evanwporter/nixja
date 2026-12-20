@@ -1,0 +1,8 @@
+rule full
+  command = cat $in hidden.txt > $out
+
+rule explicit
+  command = test ! -e hidden.txt && cat $in > $out
+
+build full.txt: full declared.txt
+build explicit.txt: explicit declared.txt

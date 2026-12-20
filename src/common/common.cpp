@@ -234,6 +234,14 @@ static std::string shell_quote(std::string_view value) {
 }
 
 std::string make_task_command(const TaskSpec& spec, const fs::path& task_command) {
+    std::string stage_source;
+    if (!spec.source_tree.empty()) {
+        stage_source = fmt::format(
+            "mkdir -p {1} && (cd {0} && "
+            "find . -type d -exec mkdir -p {1}/'{{}}' \\; && "
+            "find . ! -type d -exec ln -s {0}/'{{}}' {1}/'{{}}' \\;) && ",
+            shell_quote(spec.source_tree.string()), shell_quote(spec.source_root.string()));
+    }
     std::string inputs;
     for (const auto& input : spec.inputs)
         inputs += shell_quote(input.source_store_path.string() + ":" + input.file_relative.string()) + " ";
@@ -243,7 +251,7 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         outputs += shell_quote(output.string()) + " ";
 
     return fmt::format(
-        "mkdir -p {0} && cd {0} && {1} -i {2} -o {3} -C {4}{5}{6} -- {7}",
+        "{8}mkdir -p {0} && cd {0} && {1} -i {2} -o {3} -C {4}{5}{6} -- {7}",
         shell_quote(spec.source_root.string()),
         shell_quote(task_command.string()),
         inputs,
@@ -251,7 +259,8 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         shell_quote(spec.build_relative.string()),
         spec.phony ? " --phony" : "",
         spec.description.empty() ? "" : fmt::format(" -d {}", shell_quote(spec.description)),
-        shell_quote(spec.command));
+        shell_quote(spec.command),
+        stage_source);
 }
 
 bool is_within(const fs::path& path, const fs::path& root) {

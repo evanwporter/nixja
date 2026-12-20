@@ -9,6 +9,7 @@
     name,
     src,
     target,
+    staticExplicitInputsOnly ? false,
 }:
 let
     graph = builtins.derivation {
@@ -26,6 +27,7 @@ let
             ''
         ];
         inherit src;
+        NIXJA_STATIC_EXPLICIT_INPUTS_ONLY = if staticExplicitInputsOnly then "1" else "0";
         PATH = lib.makeBinPath (corePackages ++ [ nixja ]);
         requiredSystemFeatures = [ "builder-rpc-v0" ];
         __contentAddressed = true;

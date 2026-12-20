@@ -78,6 +78,14 @@ Result<void> buildPhase(
 
     // Create the output directories
     for (const auto& output : outputs) {
+        // A previous build's output may be present in the source snapshot.
+        // Remove its staged symlink so the command can create a fresh file.
+        std::error_code status_error;
+        const auto status = std::filesystem::symlink_status(output, status_error);
+        if (status_error && status_error != std::errc::no_such_file_or_directory)
+            return Err("Cannot inspect output '{}': {}", output.string(), status_error.message());
+        if (std::filesystem::is_symlink(status))
+            TRY_EC(fs::remove(output));
         const fs::path parent = fs::path(output).parent_path();
         if (!parent.empty())
             TRY_EC(fs::create_directories(parent));
