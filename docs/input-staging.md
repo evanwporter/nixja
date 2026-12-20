@@ -1,5 +1,7 @@
 # Input staging and links
 
+> This is 100% human written
+
 By staging I mean taking a file located under the nix store, and symlinking it too a location under `$NIX_BUILD_TOP`.
 
 Nixja, nixja-scan-deps, nixja-task all are called from the same absolute directory.
