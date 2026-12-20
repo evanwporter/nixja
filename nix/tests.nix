@@ -70,6 +70,20 @@
                     )
                 ) examples
                 // {
+                    example-static-source = pkgs.runCommand "nixja-static-source-check" {
+                        built = pkgs.example-static-source.target;
+                    } ''
+                        printf 'declared\nhidden\n' > expected
+                        cmp expected "$built/full.txt"
+                        touch "$out"
+                    '';
+                    example-static-explicit-inputs = pkgs.runCommand "nixja-static-explicit-inputs-check" {
+                        built = pkgs.example-static-explicit-inputs.target;
+                    } ''
+                        printf 'declared\n' > expected
+                        cmp expected "$built/explicit.txt"
+                        touch "$out"
+                    '';
                     test-clang = pkgs.runCommand "nixja-test-clang-check" {
                         built = pkgs.test-clang.target;
                     } ''

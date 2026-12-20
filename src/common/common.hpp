@@ -126,6 +126,9 @@ struct StoreFile {
 struct TaskSpec {
     std::vector<StoreFile> inputs;
 
+    /// Optional snapshot to stage before overlaying individual inputs.
+    std::filesystem::path source_tree;
+
     std::vector<std::filesystem::path> outputs;
 
     /// Absolute source root. Inputs are linked under it, and the command runs

@@ -223,7 +223,8 @@ Result<void> create_derivation(
     const std::string& source_store_path,
     const nix::ref<nix::Store> store,
     std::vector<Derivation>& edge_map,
-    const std::vector<const Edge*>& batch = { }) {
+    const std::vector<const Edge*>& batch = { },
+    bool include_source_tree = true) {
 
     // processing a edge means creating a drv file for it
 
@@ -233,8 +234,8 @@ Result<void> create_derivation(
     // Collect source inputs.
     std::vector<std::string> inputSrcs = spec.inputSrcs;
 
-    inputSrcs.push_back(
-        fs::path(source_store_path).filename().string());
+    if (include_source_tree)
+        inputSrcs.push_back(fs::path(source_store_path).filename().string());
 
     inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
     inputSrcs.push_back(nixja_task_path.parent_path().parent_path().filename().string());
@@ -363,7 +364,7 @@ Result<ProcessedEdge> process_edge(
     return result;
 }
 
-/// A static edge is one where all dependencies are known prior to build time
+/// Static edges are not scanned for additional dependencies.
 Result<void> process_static_edge(
     const Edge* edge,
     const BuildContext& ctx,
@@ -389,6 +390,10 @@ Result<void> process_static_edge(
 
     TaskSpec task_spec;
     task_spec.phony = edge->is_phony();
+    const char* narrow_inputs = std::getenv("NIXJA_STATIC_EXPLICIT_INPUTS_ONLY");
+    const bool explicit_inputs_only = narrow_inputs && std::string_view(narrow_inputs) == "1";
+    if (!explicit_inputs_only && !task_spec.phony)
+        task_spec.source_tree = source_store_path;
 
     task_spec.description = edge->GetBinding("description");
 
@@ -444,7 +449,7 @@ Result<void> process_static_edge(
         .inputSrcs = std::move(inputSrcs),
     };
 
-    TRY(create_derivation(edge, spec, false, source_store_path, store, edge_map));
+    TRY(create_derivation(edge, spec, false, source_store_path, store, edge_map, { }, !task_spec.source_tree.empty()));
 
     return { };
 }

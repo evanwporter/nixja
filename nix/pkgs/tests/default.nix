@@ -92,4 +92,17 @@
         src = self.outPath + "/tests/data/phony";
         target = "all";
     };
+
+    example-static-source = final.mkNinjaPackage {
+        name = "example-static-source";
+        src = self.outPath + "/tests/data/static-source";
+        target = "full.txt";
+    };
+
+    example-static-explicit-inputs = final.mkNinjaPackage {
+        name = "example-static-explicit-inputs";
+        src = self.outPath + "/tests/data/static-source";
+        target = "explicit.txt";
+        staticExplicitInputsOnly = true;
+    };
 }
