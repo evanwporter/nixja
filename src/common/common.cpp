@@ -91,7 +91,8 @@ Result<nix::Derivation> buildDerivation(
         if (separator != std::string_view::npos)
             env[std::string(variable.substr(0, separator))] = std::string(variable.substr(separator + 1));
     }
-    env.update(spec.extraEnv);
+    if (!spec.extraEnv.is_null())
+        env.update(spec.extraEnv);
 
     // Output paths belong to this derivation, not its parent.
     env.erase("out");
