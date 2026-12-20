@@ -99,6 +99,8 @@ Result<nix::Derivation> buildDerivation(
 
     // Output paths belong to this derivation, not its parent.
     env.erase("out");
+    env.erase("requiredSystemFeatures");
+
     for (const auto& output : spec.outputs)
         env.erase(output);
 
@@ -118,8 +120,6 @@ Result<nix::Derivation> buildDerivation(
     env["outputs"] = fmt::format("{}", fmt::join(spec.outputs, " "));
     if (spec.submitOutputs)
         env["requiredSystemFeatures"] = "builder-rpc-v0";
-    else
-        env.erase("requiredSystemFeatures");
 
     json outputs = json::object();
     for (const auto& name : spec.outputs) {
