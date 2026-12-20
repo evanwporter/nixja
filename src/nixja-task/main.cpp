@@ -66,6 +66,7 @@ Result<void> stageDirectory(const fs::path& source, const fs::path& destination)
     return { };
 }
 
+/// Handles missing directories and directories that are themselves symlinks
 Result<void> prepareInputParent(const fs::path& root, const fs::path& relative) {
     fs::path current = root;
     for (const auto& component : relative.parent_path()) {
