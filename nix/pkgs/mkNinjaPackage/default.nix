@@ -16,6 +16,9 @@ let
         // {
             name = "${name}.drv";
 
+            # builder-rpc text outputs do not set $out, but stdenv needs it.
+            out = "/nonexistent";
+
             nativeBuildInputs = corePackages ++ [ nixja ] ++ (args.nativeBuildInputs or [ ]);
 
             phases = [ "buildPhase" ];
@@ -32,6 +35,8 @@ let
             '';
 
             requiredSystemFeatures = [ "builder-rpc-v0" ] ++ (args.requiredSystemFeatures or [ ]);
+
+            NIX_NO_SELF_RPATH = true;
 
             __contentAddressed = true;
             outputHashMode = "text";
