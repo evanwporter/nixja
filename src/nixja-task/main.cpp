@@ -44,9 +44,16 @@ Result<void> stageDirectory(const fs::path& source, const fs::path& destination)
     std::filesystem::directory_iterator entries(source, ec);
     if (ec)
         return Err("Cannot read input directory '{}': {}", source.string(), ec.message());
+
+    // Iterates through every file and folder under `source` and symlinks the files to a
+    // location under destination, and creates folders where needed.
+    // For example:
+    //   src -> /nix/store/.../src/ (this is created from scratch)
+    //   src/main.cpp -> /nix/store/.../src/main.cpp
     for (const auto& entry : entries) {
         const auto target = destination / entry.path().filename();
         const auto status = entry.symlink_status(ec);
+
         if (ec)
             return Err("Cannot inspect input '{}': {}", entry.path().string(), ec.message());
         if (std::filesystem::is_directory(status)) {
@@ -75,6 +82,7 @@ Result<void> linkPhase(
     for (const auto& store_file : inputs) {
         const auto destination = source_root / store_file.file_relative;
         TRY_EC(fs::create_directories(destination.parent_path()));
+
         // Inputs produced by an earlier edge replace a source-tree symlink at
         // the same location.
         if (TRY_EC(fs::is_directory(store_file.source_store_path))) {
@@ -104,7 +112,7 @@ Result<void> buildPhase(
     // Create the output directories
     for (const auto& output : outputs) {
         // A previous build's output may be present in the source snapshot.
-        // Remove its staged symlink so the command can create a fresh file.
+        // Remove its symlink so the command can create a fresh file.
         std::error_code status_error;
         const auto status = std::filesystem::symlink_status(output, status_error);
         if (status_error && status_error != std::errc::no_such_file_or_directory)
