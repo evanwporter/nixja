@@ -220,11 +220,9 @@ Result<void> create_derivation(
     const Edge* edge,
     const DerivationSpec& spec,
     const bool generates_drv,
-    const std::string& source_store_path,
     const nix::ref<nix::Store> store,
     std::vector<Derivation>& edge_map,
-    const std::vector<const Edge*>& batch = { },
-    bool include_source_tree = true) {
+    const std::vector<const Edge*>& batch = { }) {
 
     // processing a edge means creating a drv file for it
 
@@ -233,9 +231,6 @@ Result<void> create_derivation(
 
     // Collect source inputs.
     std::vector<std::string> inputSrcs = spec.inputSrcs;
-
-    if (include_source_tree)
-        inputSrcs.push_back(fs::path(source_store_path).filename().string());
 
     inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
     inputSrcs.push_back(nixja_task_path.parent_path().parent_path().filename().string());
@@ -335,6 +330,7 @@ Result<ProcessedEdge> process_edge(
         if (path == "." && !producer)
             continue;
         result.inputs.push_back(path);
+
         if (producer) {
             generated_paths.insert(path.generic_string());
 
@@ -347,7 +343,8 @@ Result<ProcessedEdge> process_edge(
 
             // A phony edge does not create its named output. Its result consists
             // of the real files produced by the edges behind the alias.
-            if (edge->is_phony() && std::find(result.outputs.begin(), result.outputs.end(), path) == result.outputs.end())
+            if (edge->is_phony()
+                && std::find(result.outputs.begin(), result.outputs.end(), path) == result.outputs.end())
                 result.outputs.push_back(path);
         } else if (path.is_absolute()) {
             // Its already in the nix store
@@ -393,7 +390,7 @@ Result<void> process_static_edge(
     const char* narrow_inputs = std::getenv("NIXJA_STATIC_EXPLICIT_INPUTS_ONLY");
     const bool explicit_inputs_only = narrow_inputs && std::string_view(narrow_inputs) == "1";
     if (!explicit_inputs_only && !task_spec.phony)
-        task_spec.source_tree = source_store_path;
+        task_spec.inputs.push_back({ source_store_path, "." });
 
     task_spec.description = edge->GetBinding("description");
 
@@ -449,7 +446,7 @@ Result<void> process_static_edge(
         .inputSrcs = std::move(inputSrcs),
     };
 
-    TRY(create_derivation(edge, spec, false, source_store_path, store, edge_map, { }, !task_spec.source_tree.empty()));
+    TRY(create_derivation(edge, spec, false, store, edge_map));
 
     return { };
 }
@@ -494,7 +491,14 @@ Result<void> process_compilation_edge(
     /// also exists (and is writable) in this nested sandbox. Reconstruct the
     /// source tree at that exact path so the compilation database, scanner and
     /// tasks all agree on one absolute root.
-    std::string linkPhase = make_source_tree_command(source_store_path, source_root) + "\n";
+    TaskSpec task_spec {
+        .inputs = { { source_store_path, "." } },
+        .source_root = source_root,
+        .build_relative = ".",
+        .description = "Scanning compilation dependencies",
+        .exec_only = true,
+    };
+    store_inputs.push_back(fs::path(source_store_path).filename().string());
     for (const Edge* edge : edges) {
         if (edge->inputs_.empty() || edge->outputs_.empty())
             return Err("Compilation edge {} has no input or output", edge->id_);
@@ -531,15 +535,7 @@ Result<void> process_compilation_edge(
             if (!staged_inputs.emplace(reference, destination).second)
                 continue;
 
-            linkPhase += fmt::format(
-                // create all the directories up to destination path
-                "mkdir -p \"{0}/{1}\"\n"
-                // -sfn ensures that ln doesn't fail if the destination already exists
-                "ln -sfn \"{2}\" \"{0}/{3}\"\n",
-                source_root.string(),
-                destination.parent_path().string(),
-                reference.string(),
-                destination.string());
+            task_spec.inputs.push_back(input);
         }
 
         database.push_back({
@@ -568,12 +564,13 @@ Result<void> process_compilation_edge(
     /// Create the derivation that will run nixja-scan-deps, and generate a bunch of mini derivations.
     /// The output of this is a derivation with multiple output possibilities. By output possibility I mean
     /// "out".
+    task_spec.command = fmt::format("\"{}\" -C \"{}\" \"{}\"",
+        NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path);
+
     const DerivationSpec spec {
         .name = "compile-scan-batch",
         .storeNamePrefix = "nixja-gen",
-        .linkPhase = linkPhase,
-        // nixja-scan-deps takes its source root from the working directory.
-        .buildPhase = fmt::format("cd \"{}\" && {} -C {} '{}'", source_root.string(), NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path),
+        .buildPhase = make_task_command(task_spec, NIXJA_TASK_PATH),
         .outputMethod = "text",
         .submitOutputs = true,
         .outputs = outputs,
@@ -582,7 +579,7 @@ Result<void> process_compilation_edge(
 
     auto complete_spec = spec;
     complete_spec.inputSrcs.push_back(fs::path(db_path).filename().string());
-    TRY(create_derivation(edges.front(), complete_spec, true, source_store_path, store, edge_map, edges));
+    TRY(create_derivation(edges.front(), complete_spec, true, store, edge_map, edges));
     return { };
 }
 

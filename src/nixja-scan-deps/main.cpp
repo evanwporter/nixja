@@ -78,6 +78,7 @@ Result<Dependencies> classify_dependencies(
 Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::path& build_root) {
     try {
         const fs::path source_root = fs::current_path();
+        log_build_tree(source_root);
 
         if (!is_within(build_root, source_root))
             return Err(

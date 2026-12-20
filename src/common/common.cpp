@@ -233,24 +233,7 @@ static std::string shell_quote(std::string_view value) {
     return result + "'";
 }
 
-std::string make_source_tree_command(const fs::path& source_tree, const fs::path& source_root) {
-    return fmt::format(
-        "mkdir -p {1} && (cd {0} && "
-        /// Visit every directory and creates the same directory tree
-        /// under source_root. Those directories are real and writable.
-        "find . -type d -exec mkdir -p {1}/'{{}}' \\; && "
-        /// Visits every non directory—regular files and symlinks and creates
-        /// a symlink at the matching path under source_root, pointing back
-        /// to the immutable source-store file.
-        "find . ! -type d -exec ln -s {0}/'{{}}' {1}/'{{}}' \\;)",
-        shell_quote(source_tree.string()),
-        shell_quote(source_root.string()));
-}
-
 std::string make_task_command(const TaskSpec& spec, const fs::path& task_command) {
-    const std::string stage_source = spec.source_tree.empty()
-        ? ""
-        : make_source_tree_command(spec.source_tree, spec.source_root) + " && ";
     std::string inputs;
     for (const auto& input : spec.inputs)
         inputs += shell_quote(input.source_store_path.string() + ":" + input.file_relative.string()) + " ";
@@ -260,7 +243,7 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         outputs += shell_quote(output.string()) + " ";
 
     return fmt::format(
-        "{8}mkdir -p {0} && cd {0} && {1} -i {2} -o {3} -C {4}{5}{6} -- {7}",
+        "mkdir -p {0} && cd {0} && {1} -i {2} -o {3} -C {4}{5}{6}{8} -- {7}",
         shell_quote(spec.source_root.string()),
         shell_quote(task_command.string()),
         inputs,
@@ -269,7 +252,7 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         spec.phony ? " --phony" : "",
         spec.description.empty() ? "" : fmt::format(" -d {}", shell_quote(spec.description)),
         shell_quote(spec.command),
-        stage_source);
+        spec.exec_only ? " --exec-only" : "");
 }
 
 bool is_within(const fs::path& path, const fs::path& root) {

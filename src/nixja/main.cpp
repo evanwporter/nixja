@@ -62,6 +62,7 @@ static Result<BuildContext> make_build_context(const argparse::ArgumentParser& p
     /// add to the store as `source`.
     const auto current = TRY_EC(fs::current_path());
     const auto source_root = TRY_EC(fs::canonical(current));
+    log_build_tree(source_root);
     /// The directory where Ninja commands run and build.ninja is located.
     const auto build_root = TRY(resolve_build_dir(source_root, program.get<std::string>("-C")));
     /// The build directory relative to the source_root.
