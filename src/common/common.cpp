@@ -368,6 +368,7 @@ Result<void> validate_output_path(
 }
 
 // TODO: Check if I really need to return a StoreFile
+// TODO: Keep track of which has been added since symlinks can be attempted to get added twice
 Result<StoreFile> add_input_to_store(
     const fs::path& path,
     const nix::ref<nix::Store>& store,
@@ -384,12 +385,13 @@ Result<StoreFile> add_input_to_store(
 
     const auto absolute = (build_root / path).lexically_normal();
 
+    /// Absolute path to the file with symlinks followed
     const auto file = fs::canonical(absolute);
 
     try {
         const auto stored = store->addToStore(
             nixja_store_name(
-                absolute.filename().string(),
+                file.filename().string(),
                 "nixja-scan-deps"),
             nix::makeFSSourceAccessor(file),
             nix::ContentAddressMethod::Raw::NixArchive);
@@ -399,6 +401,7 @@ Result<StoreFile> add_input_to_store(
             .file_relative = absolute.lexically_relative(source_root),
         };
     } catch (const std::exception& error) {
+        /// TODO: figure what here might throw
         return Err(
             "Failed to import dependency '{}': {}",
             absolute.string(),
