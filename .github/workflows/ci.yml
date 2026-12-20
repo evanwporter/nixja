@@ -46,6 +46,7 @@ jobs:
             fail-fast: false
             matrix:
                 check:
+                    - example-kati
                     - example-hello
                     - example-header
                     - example-embed
