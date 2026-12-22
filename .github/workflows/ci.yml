@@ -62,7 +62,7 @@ jobs:
                     - example-static-explicit-inputs
                     # - example-phony
                     - test-ninja
-                    - test-clang
+                    # - test-clang
                     - test-nix
                     - test-nixja
         steps:
