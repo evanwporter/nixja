@@ -322,8 +322,6 @@ Result<void> nixja_task(
     spdlog::debug("Starting link phase");
     TRY(linkPhase(store_files, source_root, build_relative));
 
-    log_build_tree(source_root);
-
     spdlog::debug("Starting build phase");
     TRY(buildPhase(store_files, outputs, source_root, build_relative, description, command));
 
