@@ -476,7 +476,7 @@ Result<void> process_static_edge(
 /// must be discovered.
 /// A compilation edge is a subset of the dynamic edges. I'm using it to refer to the
 /// edges that use have a compile command.
-Result<void> process_compilation_edge(
+Result<void> process_compilation_edges(
     const std::vector<const Edge*>& edges,
     const BuildContext& ctx,
     const std::string& source_store_path,
@@ -719,7 +719,7 @@ Result<void> topo_process(
     auto diagnostics = clang::CompilerInstance::createDiagnostics(*llvm::vfs::getRealFileSystem(), diagnostic_options);
     size_t processed = 0;
     while (!queue.empty()) {
-        std::vector<const Edge*> dynamic_edges;
+        std::vector<const Edge*> compilation_edges;
 
         // Process static edges until no more can be processed.
         // Defer dynamic edges for batch processing.
@@ -736,18 +736,27 @@ Result<void> topo_process(
                 continue;
             }
 
+            // TODO: Idk why this stuff is here. We could put it inside is_compile_command
             llvm::BumpPtrAllocator allocator;
             llvm::StringSaver saver(allocator);
             llvm::SmallVector<const char*> args;
             llvm::cl::TokenizeGNUCommandLine(edge->EvaluateCommand(), saver, args);
             diagnostics->Reset();
+
             // A Driver caches compilation state; do not reuse it after the
             // argument storage for the preceding edge has been destroyed.
             clang::driver::Driver compiler("clang++", llvm::sys::getDefaultTargetTriple(), *diagnostics);
 
             // TODO: Check if the edge has `deps = gcc`
-            const bool dynamic = is_compile_command(compiler, args);
+            // TODO: Add a config to set regex matching, with a flag.
+            // For example we could match deps commands with llvm-tablegen
+            // and for these commands we add the -d flag, to scan it only. Then they are parsed
+            // one at a time. Other commands that aren't matched trigger warnings. To
+            // collect the .d file we can use the Ninja machinery.
+            const bool compilation_edge = is_compile_command(compiler, args);
 
+            // Logging only
+            // TODO: Could be removed
             {
                 std::vector<std::string_view> outputs;
                 outputs.reserve(edge->outputs_.size());
@@ -756,14 +765,14 @@ Result<void> topo_process(
 
                 spdlog::debug(
                     "{} edge {}: {}",
-                    dynamic ? "Deferring dynamic" : "Processing static",
+                    compilation_edge ? "Deferring dynamic" : "Processing static",
                     edge->id_,
                     fmt::join(outputs, ", "));
             }
 
             // Defer processing of dynamic edges
-            if (dynamic) {
-                dynamic_edges.push_back(edge);
+            if (compilation_edge) {
+                compilation_edges.push_back(edge);
                 continue;
             }
 
@@ -777,20 +786,20 @@ Result<void> topo_process(
             mark_processed(edge);
         }
 
-        if (dynamic_edges.empty())
+        if (compilation_edges.empty())
             break;
 
         // Process every currently available dynamic edge as a batch.
-        TRY(process_compilation_edge(
-            dynamic_edges,
+        TRY(process_compilation_edges(
+            compilation_edges,
             ctx,
             source_store_path,
             edge_map));
 
-        processed += dynamic_edges.size();
+        processed += compilation_edges.size();
 
         // Release consumers only after the entire batch is processed.
-        for (const auto edge : dynamic_edges)
+        for (const auto edge : compilation_edges)
             mark_processed(edge);
     }
 

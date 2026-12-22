@@ -1,11 +1,6 @@
-#include <fmt/format.h>
-#include <fmt/ranges.h>
-
 #include <nix/store/globals.hh>
 #include <nix/store/store-api.hh>
 #include <nix/store/submit-store.hh>
-
-#include <nlohmann/json.hpp>
 
 #include <expected_fs.hpp>
 
@@ -18,9 +13,6 @@
 
 using json = nlohmann::json;
 
-// TODO: allow specifying a store that's not /nix/store
-// TODO: Test if I can run this in a standard nix derivation as if it was ninja or something
-// TODO: Add the -C arg like ninja -C build
 Result<void> nixja(const BuildContext& ctx) {
     const auto drv_path = TRY(nixja_gen(ctx));
     try {
