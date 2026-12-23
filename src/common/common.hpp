@@ -116,12 +116,6 @@ struct DerivationSpec {
     json extraEnv;
 };
 
-enum class EntryType {
-    File,
-    Directory,
-    Symlink
-};
-
 struct StoreFile {
     /// The path of the file in the nix store
     std::filesystem::path source_store_path;
@@ -201,8 +195,7 @@ struct TaskInputs {
     std::unordered_set<std::filesystem::path> visited;
 };
 
-/// Import a validated local input into the Nix store. This returns a vector with
-/// at most two entries (one entry for a symlink and one entry for the base)
+/// Import a validated local input and its symlink targets.
 Result<void> add_input_to_store(
     const std::filesystem::path& dependency,
     const nix::ref<nix::Store>& store,
