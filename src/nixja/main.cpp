@@ -11,7 +11,6 @@
 
 #include "build_context.hpp"
 #include "logging.hpp"
-#include "nixja.hpp"
 #include "nixja_gen.hpp"
 
 namespace fs = expected_fs;
