@@ -97,7 +97,6 @@ struct DerivationSpec {
 
     /// TODO: set defaults
 
-    std::string linkPhase;
     std::string buildPhase;
     std::string installPhase;
 
@@ -140,9 +139,12 @@ struct TaskSpec {
     /// The command to run
     std::string command;
 
+    /// The ninja provided description. Printed by `nixja-task` at run time.
     std::string description;
 
     bool phony = false;
+
+    /// Exec only runs on the assumption that something else will handle the install phase.
     bool exec_only = false;
 };
 
