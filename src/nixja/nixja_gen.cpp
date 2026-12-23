@@ -399,19 +399,40 @@ Result<void> process_static_edge(
     /// also passed along as inputs to `nixja-task`.
     const auto processed = TRY(process_edge(edge, ctx, edge_map));
     auto generated = processed.generated_inputs.begin();
+
+    TaskInputs inputs;
+
     for (const auto& path : processed.inputs) {
         const auto destination = (build_relative / path).lexically_normal();
-        if (generated != processed.generated_inputs.end() && generated->file_relative == destination) {
-            task_spec.inputs.push_back(*generated++);
-        } else if (!path.is_absolute()) {
+
+        if (generated != processed.generated_inputs.end()
+            && generated->file_relative == destination) {
+
+            inputs.files.push_back(*generated++);
+
+        } else {
             // If this file has no producer then its a source file and
             // needs to be added to the store.
-            task_spec.inputs.push_back(TRY(add_input_to_store(path, store, source_root, build_root)));
+            TRY(add_input_to_store(
+                path,
+                store,
+                source_root,
+                build_root,
+                inputs));
         }
     }
+
+    task_spec.inputs.insert(
+        task_spec.inputs.end(),
+        inputs.files.begin(),
+        inputs.files.end());
+
+    task_spec.symlinks = std::move(inputs.symlinks);
+
     for (const auto& path : processed.outputs)
         if (std::find(task_spec.outputs.begin(), task_spec.outputs.end(), path) == task_spec.outputs.end())
             task_spec.outputs.push_back(path);
+
     task_spec.source_root = source_root;
     task_spec.build_relative = build_relative;
     task_spec.command = processed.command;
@@ -582,81 +603,81 @@ Result<void> process_compilation_edge(
     return { };
 }
 
-/// Process an edge with the dyndep attribute
-Result<void> process_dyndep_edge(
-    const Edge* dyndep_edge,
-    const std::vector<const Edge*>& edges,
-    const BuildContext& ctx,
-    const std::string& source_store_path,
-    std::vector<Derivation>& edge_map) {
-    const auto& store = ctx.store;
-    const auto& source_root = ctx.source_root;
-    const auto& build_root = ctx.build_root;
-    const auto& build_relative = ctx.build_relative;
-
-    const auto serialize_edge = [&](const Edge* edge) -> Result<json> {
-        json inputs = json::array();
-        json outputs = json::array();
-
-        for (const Node* input : edge->inputs_) {
-            const Edge* producer = input->in_edge();
-
-            const auto path = TRY(normalize_node_input(input, ctx));
-
-            const auto destination = (build_relative / path).lexically_normal();
-
-            // input is a node
-            if (producer) {
-                const auto& derivation = edge_map[producer->id_];
-
-                if (derivation.output_path.empty())
-                    return Err("Producer edge {} has not been processed", producer->id_);
-
-                const auto reference = fs::path(derivation.output_path) / destination;
-
-                inputs.push_back({
-                    { "source", reference.generic_string() },
-                    { "destination", destination.generic_string() },
-                });
-            }
-
-            // input is a source file
-            else {
-                // because input is a source file we need to add it to the store
-                const auto imported = TRY(add_input_to_store(
-                    path, store, source_root, build_root));
-
-                inputs.push_back({
-                    { "source", imported.source_store_path.generic_string() },
-                    { "destination", destination.generic_string() },
-                });
-            }
-        }
-
-        for (const Node* output : edge->outputs_)
-            outputs.push_back(output->path());
-
-        return json {
-            { "id", edge->id_ },
-            { "phony", edge->is_phony() },
-            { "command", edge->EvaluateCommand() },
-            { "inputs", std::move(inputs) },
-            { "outputs", std::move(outputs) },
-        };
-    };
-
-    json database = {
-        { "dyndep_edge", TRY(serialize_edge(dyndep_edge)) },
-        { "edges", json::array() },
-    };
-
-    for (const Edge* edge : edges)
-        database["edges"].push_back(TRY(serialize_edge(edge)));
-
-    const std::string data = database.dump();
-
-    return { };
-}
+// /// Process an edge with the dyndep attribute
+// Result<void> process_dyndep_edge(
+//     const Edge* dyndep_edge,
+//     const std::vector<const Edge*>& edges,
+//     const BuildContext& ctx,
+//     const std::string& source_store_path,
+//     std::vector<Derivation>& edge_map) {
+//     const auto& store = ctx.store;
+//     const auto& source_root = ctx.source_root;
+//     const auto& build_root = ctx.build_root;
+//     const auto& build_relative = ctx.build_relative;
+//
+//     const auto serialize_edge = [&](const Edge* edge) -> Result<json> {
+//         json inputs = json::array();
+//         json outputs = json::array();
+//
+//         for (const Node* input : edge->inputs_) {
+//             const Edge* producer = input->in_edge();
+//
+//             const auto path = TRY(normalize_node_input(input, ctx));
+//
+//             const auto destination = (build_relative / path).lexically_normal();
+//
+//             // input is a node
+//             if (producer) {
+//                 const auto& derivation = edge_map[producer->id_];
+//
+//                 if (derivation.output_path.empty())
+//                     return Err("Producer edge {} has not been processed", producer->id_);
+//
+//                 const auto reference = fs::path(derivation.output_path) / destination;
+//
+//                 inputs.push_back({
+//                     { "source", reference.generic_string() },
+//                     { "destination", destination.generic_string() },
+//                 });
+//             }
+//
+//             // input is a source file
+//             else {
+//                 // because input is a source file we need to add it to the store
+//                 const auto imported = TRY(add_input_to_store(
+//                     path, store, source_root, build_root));
+//
+//                 inputs.push_back({
+//                     { "source", imported.source_store_path.generic_string() },
+//                     { "destination", destination.generic_string() },
+//                 });
+//             }
+//         }
+//
+//         for (const Node* output : edge->outputs_)
+//             outputs.push_back(output->path());
+//
+//         return json {
+//             { "id", edge->id_ },
+//             { "phony", edge->is_phony() },
+//             { "command", edge->EvaluateCommand() },
+//             { "inputs", std::move(inputs) },
+//             { "outputs", std::move(outputs) },
+//         };
+//     };
+//
+//     json database = {
+//         { "dyndep_edge", TRY(serialize_edge(dyndep_edge)) },
+//         { "edges", json::array() },
+//     };
+//
+//     for (const Edge* edge : edges)
+//         database["edges"].push_back(TRY(serialize_edge(edge)));
+//
+//     const std::string data = database.dump();
+//
+//     return { };
+// }
 
 /// Kahns Algorithm
 /// See LC Course Scheduling

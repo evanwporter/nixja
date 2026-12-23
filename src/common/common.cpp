@@ -242,11 +242,18 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
     for (const auto& output : spec.outputs)
         outputs += shell_quote(output.string()) + " ";
 
+    std::string symlinks;
+    for (const auto& link : spec.symlinks)
+        symlinks += shell_quote(link.target.string() + ":" + link.file_relative.string())
+            + " ";
+
     return fmt::format(
-        "mkdir -p {0} && cd {0} && {1} -i {2} -o {3} -C {4}{5}{6}{8} -- {7}",
+        "mkdir -p {0} && cd {0} && {1} "
+        "-i {2} -s {3} -o {4} -C {5}{6}{7}{8} -- {9}",
         shell_quote(spec.source_root.string()),
         shell_quote(task_command.string()),
         inputs,
+        symlinks,
         outputs,
         shell_quote(spec.build_relative.string()),
         spec.phony ? " --phony" : "",
@@ -389,46 +396,65 @@ Result<EntryType> classify_input(const fs::path& path) {
     return Err("Unsupported input type: {}", path.string());
 }
 
-// TODO: Check if I really need to return a StoreFile
-// TODO: Keep track of which has been added since symlinks can be attempted to get added twice
-// TODO: I need to track symlinks, this is slightly different since it requires
-// Track the source and destination. And then I just recreate that symlink rather than adding it to
-// the store and stuff.
-Result<StoreFile> add_input_to_store(
+Result<void> add_input_to_store(
     const fs::path& path,
     const nix::ref<nix::Store>& store,
     const fs::path& source_root,
-    const fs::path& build_root) {
-
-    if (path.is_absolute())
-        return Err(
-            "Expected a local dependency: {}",
-            path.string());
+    const fs::path& build_root,
+    TaskInputs& inputs) {
 
     TRY(validate_input_path(
         path, source_root, build_root, store));
 
     const auto absolute = (build_root / path).lexically_normal();
 
-    /// Absolute path to the file with symlinks followed
-    const auto file = fs::canonical(absolute);
+    // Early exit if we've already added this file to the store
+    if (!inputs.visited.insert(absolute).second)
+        return { };
 
     try {
-        // We use file here so we create a duped entry in the store (ie: one
-        // for the base file and one for the symlink)
+        if (fs::is_symlink(absolute)) {
+            // This is the base file the symlink points too
+            const auto target = fs::read_symlink(absolute);
+
+            inputs.symlinks.push_back({
+                .target = target,
+                .file_relative = absolute.lexically_relative(source_root),
+            });
+
+            // The base file relative to the directory containing the symlink
+            const auto resolved = (absolute.parent_path() / target)
+                                      .lexically_normal();
+
+            // Add the base file to the store
+            TRY(add_input_to_store(
+                resolved,
+                store,
+                source_root,
+                build_root,
+                inputs));
+
+            return { };
+        }
+
+        // TODO: Track a global visited list so I don't have to rehash excessively
+
+        // Otherwise we add it to the store
         const auto stored = store->addToStore(
             nixja_store_name(
-                file.filename().string(),
+                absolute.filename().string(),
                 "nixja-scan-deps"),
-            nix::makeFSSourceAccessor(file),
+            nix::makeFSSourceAccessor(absolute),
             nix::ContentAddressMethod::Raw::NixArchive);
 
-        return StoreFile {
+        // Add it to our input files
+        inputs.files.push_back({
             .source_store_path = store->printStorePath(stored),
-            // We use absolute here to ensure that the symlinked file is created
             .file_relative = absolute.lexically_relative(source_root),
-            .type = TRY(classify_input(absolute)),
-        };
+        });
+
+        return { };
+
     } catch (const std::exception& error) {
         /// TODO: figure what here might throw
         return Err(

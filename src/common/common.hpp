@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <unordered_set>
 #include <utility>
 
 #include <fmt/format.h>
@@ -127,12 +128,21 @@ struct StoreFile {
 
     /// The path of the the file relative to the source root
     std::filesystem::path file_relative;
+};
 
-    EntryType type = EntryType::File;
+/// TODO: This is the exact same as StoreFile
+struct Symlink {
+    /// Target of the symbolic link
+    std::filesystem::path target;
+
+    /// Location of the symbolic link relative to source_root
+    std::filesystem::path file_relative;
 };
 
 struct TaskSpec {
     std::vector<StoreFile> inputs;
+
+    std::vector<Symlink> symlinks;
 
     std::vector<std::filesystem::path> outputs;
 
@@ -183,12 +193,21 @@ std::string arguments_after_separator(int argc, char* argv[]);
 /// Determine whether one path is lexically contained within another.
 bool is_within(const std::filesystem::path& path, const std::filesystem::path& root);
 
-/// Import a validated local input into the Nix store.
-Result<StoreFile> add_input_to_store(
+struct TaskInputs {
+    std::vector<StoreFile> files;
+    std::vector<Symlink> symlinks;
+
+    std::unordered_set<std::filesystem::path> visited;
+};
+
+/// Import a validated local input into the Nix store. This returns a vector with
+/// at most two entries (one entry for a symlink and one entry for the base)
+Result<void> add_input_to_store(
     const std::filesystem::path& dependency,
     const nix::ref<nix::Store>& store,
     const std::filesystem::path& source_root,
-    const std::filesystem::path& dependency_root);
+    const std::filesystem::path& dependency_root,
+    TaskInputs& inputs);
 
 /// Normalize a path to either:
 /// - a relative path from build_root to a location under source_root
