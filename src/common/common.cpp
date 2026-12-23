@@ -392,6 +392,12 @@ Result<void> add_input_to_store(
 
     const auto absolute = (build_root / path).lexically_normal();
 
+    if (store->isInStore(absolute.string())) {
+        const auto [root, subpath] = store->toStorePath(absolute.string());
+        inputs.store_paths.insert(store->printStorePath(root));
+        return { };
+    }
+
     // Early exit if we've already added this file to the store
     if (!inputs.visited.insert(absolute).second)
         return { };

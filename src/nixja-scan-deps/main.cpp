@@ -170,7 +170,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             for (const auto& input : entry.value("nixja_ninja_inputs", json::array()))
                 dependencies.push_back(input.get<std::string>());
 
-            const auto deps = TRY(classify_dependencies(
+            auto deps = TRY(classify_dependencies(
                 dependencies, store, source_root, build_root));
 
             spdlog::debug(
@@ -199,6 +199,8 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 task.inputs = task_inputs.files;
 
                 task.symlinks = task_inputs.symlinks;
+                for (const auto& path : task_inputs.store_paths)
+                    deps.store.insert(path);
             }
 
             for (const auto& item : entry.at("nixja_outputs"))
