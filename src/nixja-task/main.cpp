@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include <sys/wait.h>
@@ -39,9 +40,22 @@ Result<StoreFile> parseInput(const std::string& input) {
 
 // Directory inputs must remain writable containers: another input may be
 // staged below them, including a generated file that replaces a source file.
-Result<void> stageDirectory(const fs::path& source, const fs::path& destination) {
-    TRY_EC(fs::create_directories(destination));
+Result<void> stageDirectory(
+    const fs::path& source,
+    const fs::path& destination,
+    const std::unordered_set<fs::path>& overlay_directories) {
     std::error_code ec;
+    const auto status = std::filesystem::symlink_status(destination, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Err("Cannot inspect staging directory '{}': {}", destination.string(), ec.message());
+    if (std::filesystem::is_symlink(status)) {
+        const auto previous = std::filesystem::canonical(destination, ec);
+        if (ec)
+            return Err("Cannot resolve staging directory '{}': {}", destination.string(), ec.message());
+        TRY_EC(fs::remove(destination));
+        TRY(stageDirectory(previous, destination, overlay_directories));
+    }
+    TRY_EC(fs::create_directories(destination));
     std::filesystem::directory_iterator entries(source, ec);
     if (ec)
         return Err("Cannot read input directory '{}': {}", source.string(), ec.message());
@@ -57,8 +71,14 @@ Result<void> stageDirectory(const fs::path& source, const fs::path& destination)
 
         if (ec)
             return Err("Cannot inspect input '{}': {}", entry.path().string(), ec.message());
-        if (std::filesystem::is_directory(status)) {
-            TRY(stageDirectory(entry.path(), target));
+        const bool overlay_link = std::filesystem::is_symlink(status)
+            && overlay_directories.contains(target)
+            && entry.is_directory(ec);
+        if (ec && ec != std::errc::no_such_file_or_directory)
+            return Err("Cannot inspect input '{}': {}", entry.path().string(), ec.message());
+        ec.clear();
+        if (std::filesystem::is_directory(status) || overlay_link) {
+            TRY(stageDirectory(entry.path(), target, overlay_directories));
         } else {
             TRY_EC(fs::remove(target));
             TRY_EC(fs::create_symlink(entry.path(), target));
@@ -80,6 +100,12 @@ Result<void> linkPhase(
     const fs::path& build_relative) {
 
     TRY_EC(fs::create_directories(source_root));
+    std::unordered_set<fs::path> overlay_directories;
+    for (const auto& input : inputs) {
+        auto path = (source_root / input.file_relative).lexically_normal();
+        while (path != source_root && overlay_directories.insert(path).second)
+            path = path.parent_path();
+    }
     for (const auto& store_file : inputs) {
 
         // Stage inputs from the Nix store.
@@ -88,7 +114,7 @@ Result<void> linkPhase(
         TRY_EC(fs::create_directories(destination.parent_path()));
 
         if (TRY_EC(fs::is_directory(store_file.source_store_path))) {
-            TRY(stageDirectory(store_file.source_store_path, destination));
+            TRY(stageDirectory(store_file.source_store_path, destination.lexically_normal(), overlay_directories));
         } else {
             std::error_code error;
             std::filesystem::remove(destination, error);
