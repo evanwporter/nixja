@@ -44,9 +44,6 @@ $ nix run github:evanwporter/nixja -- -C build nixja
 
 ## Command limitations
 
-See [input staging and links](docs/input-staging.md) for how source files,
-generated inputs, and directories are made available to build edges.
-
 In order to provide a comprehensive enviornment `nixja` parses the programs from the shell commands with the hopes of obtaining the `inputSrcs`.
 
 Not all shell commands can be parsed. For example enviornment variables won't get parsed.
