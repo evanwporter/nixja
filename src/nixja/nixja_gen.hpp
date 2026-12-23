@@ -36,4 +36,6 @@ bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char
  */
 Result<std::string> nixja_gen(const BuildContext& ctx);
 
+Result<void> nixja(const BuildContext& ctx);
+
 void collect_commands(const TSNode node, const std::string_view source, std::vector<CommandInvocation>& commands);

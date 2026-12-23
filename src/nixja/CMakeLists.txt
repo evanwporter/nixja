@@ -12,7 +12,6 @@ target_compile_definitions(nixja PRIVATE NIXJA_VERSION="${NIXJA_VERSION}")
 # ==============================================================================
 
 add_library(libnixja STATIC
-    nixja.cpp
     nixja_gen.cpp
 )
 
