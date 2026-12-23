@@ -12,14 +12,6 @@
 #include "build_context.hpp"
 #include "common.hpp"
 
-struct CommandInvocation {
-    std::string_view program;
-    std::string_view command;
-
-    // TODO: look into using std::size_t instead
-    uint32_t program_offset;
-};
-
 bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char*> args);
 
 /**
@@ -38,4 +30,4 @@ Result<std::string> nixja_gen(const BuildContext& ctx);
 
 Result<void> nixja(const BuildContext& ctx);
 
-void collect_commands(const TSNode node, const std::string_view source, std::vector<CommandInvocation>& commands);
+std::unordered_set<std::string> parseCompileCommand(const std::string& command);
