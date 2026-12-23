@@ -4,7 +4,7 @@
 
 2. ~~Rewrite in C++ using ninja~~
 
-3. Swapping out clang-scan-deps for the literal clang-scan-deps (ie: linking to llvm)
+3. ~~Swapping out clang-scan-deps for the literal clang-scan-deps (ie: linking to llvm)~~
 
 4. Providing a method to cache dependencies between runs. Probably by symlinking a dep file in the nix store to a local file
     - NOTE: doing this is impure
@@ -30,8 +30,8 @@
 
 14. ~~Create common library with common functions~~
 
-15. Think about how to handle `$$(pkg-config xxx)` in ninja files
-    - Perhaps its best to perform dep discovery w/i the outer derivation of nixja-scan-deps
+15. ~~Think about how to handle `$$(pkg-config xxx)` in ninja files~~
+    - ~~Perhaps its best to perform dep discovery w/i the outer derivation of nixja-scan-deps~~
 
 16. Simplify (see goal #8)
 
@@ -89,13 +89,14 @@
 41. Figure out how to cache a dep list between builds
     - Such that the build remains pure
     - And a incorrect dependency list won't cause the build to fail
+    - Very difficult and is likely out of the scope
 
 42. Create global reference of which files have been added to the store so I don't try and add a file twice (primarily in nixja-gen)
     - Maybe its valuable to pass this onto nixja-scan-deps?
 
 43. Add browse tool (like `ninja -t browse`)
 
-44. Look into how phony rules are parsed
+~~44. Look into how phony rules are parsed~~
 
 45. ~~Add support for `-f` argument to nixja~~
 
@@ -116,3 +117,13 @@
 52. Add tests for the `-f` arg
 
 53. Fix symlink alias CI test
+
+54. Statically link `nixja-task`
+
+55. Build LLVM
+
+56. Build Chromium
+
+57. Build android (via kati)
+
+58. Provide a way to handle `depfile` (when the edge isn't a compilation edge)
