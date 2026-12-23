@@ -47,7 +47,7 @@
 #include <llvm/TargetParser/Host.h>
 
 #include "common.hpp"
-#include "nixja_gen.hpp"
+#include "nixja.hpp"
 
 #include "disk_interface.h"
 #include "graph.h"
