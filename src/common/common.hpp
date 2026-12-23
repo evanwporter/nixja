@@ -177,9 +177,15 @@ std::string arguments_after_separator(int argc, char* argv[]);
 bool is_within(const std::filesystem::path& path, const std::filesystem::path& root);
 
 struct TaskInputs {
+    /// TODO: I could combine store_paths and files maybe
+
+    /// StoreFiles that will be passed onto nixja-task
     std::vector<StoreFile> files;
+
+    /// Store Paths that shall be used for input.srcs
     std::unordered_set<std::string> store_paths;
 
+    /// The set of visited paths
     std::unordered_set<std::filesystem::path> visited;
 };
 
