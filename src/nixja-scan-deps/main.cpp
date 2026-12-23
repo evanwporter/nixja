@@ -179,20 +179,27 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 deps.local.size(),
                 deps.store.size());
 
-            std::vector<StoreFile> input_files;
-            input_files.reserve(deps.local.size());
-            for (const auto& path : deps.local)
-                input_files.push_back(TRY(add_input_to_store(path, store, source_root, build_root)));
-
             TaskSpec task {
-                // input_files are passed to nixja-task because its needs to link these files to places
-                // under source_root
-                .inputs = input_files,
                 .source_root = source_root,
                 .build_relative = build_relative,
                 .command = entry.at("command").get<std::string>(),
                 .description = entry.at("description").get<std::string>(),
             };
+
+            {
+                // TODO: We can flatten task_inputs
+                // TODO: Reserve the vectors in task_inputs first with deps.local
+                TaskInputs task_inputs;
+
+                for (const auto& path : deps.local)
+                    TRY(add_input_to_store(path, store, source_root, build_root, task_inputs));
+
+                // input_files are passed to nixja-task because its needs to link these files to places
+                // under source_root
+                task.inputs = task_inputs.files;
+
+                task.symlinks = task_inputs.symlinks;
+            }
 
             for (const auto& item : entry.at("nixja_outputs"))
                 task.outputs.emplace_back(item.get<std::string>());
@@ -200,7 +207,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             std::vector<std::string> inputSrcs;
 
             // input files are also added to the input.src so they are available to the derivation
-            for (const auto& file : input_files)
+            for (const auto& file : task.inputs)
                 inputSrcs.push_back(file.source_store_path.filename().string());
 
             // HACK: add calculated path to nixja-task to input srcs
