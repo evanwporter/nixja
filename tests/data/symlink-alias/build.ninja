@@ -1,0 +1,8 @@
+rule generate
+  command = cat $in > $out
+
+rule verify
+  command = test -L alias && test alias/generated.txt -ef shared/generated.txt && cat alias/generated.txt > $out
+
+build alias/generated.txt: generate alias/input.txt
+build result.txt: verify alias/generated.txt

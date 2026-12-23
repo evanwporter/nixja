@@ -123,4 +123,10 @@
         target = "explicit.txt";
         NIXJA_STATIC_EXPLICIT_INPUTS_ONLY = 1;
     };
+
+    example-symlink-alias = final.mkNinjaPackage {
+        name = "example-symlink-alias";
+        src = self.outPath + "/tests/data/symlink-alias";
+        target = "result.txt";
+    };
 }
