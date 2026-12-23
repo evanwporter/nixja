@@ -17,9 +17,6 @@
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
 
-#include <tree_sitter/api.h>
-#include <tree_sitter/tree-sitter-bash.h>
-
 #include <nix/store/downstream-placeholder.hh>
 #include <nix/store/globals.hh>
 #include <nix/store/store-api.hh>

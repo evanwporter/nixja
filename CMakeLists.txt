@@ -20,8 +20,6 @@ find_package(argparse CONFIG REQUIRED)
 find_package(Boost REQUIRED)
 
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(TREE_SITTER REQUIRED IMPORTED_TARGET tree-sitter)
-pkg_check_modules(TREE_SITTER_BASH REQUIRED IMPORTED_TARGET tree-sitter-bash)
 
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)

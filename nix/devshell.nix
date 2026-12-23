@@ -31,8 +31,6 @@
                                         libpatchelf
                                         spdlog
                                         gtest
-                                        tree-sitter
-                                        tree-sitter-bash
                                         muon
 
                                         # Nix

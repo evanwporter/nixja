@@ -5,7 +5,6 @@
 
 #include <clang/Driver/Driver.h>
 #include <llvm/ADT/SmallVector.h>
-#include <tree_sitter/api.h>
 
 #include <expected_fs.hpp>
 

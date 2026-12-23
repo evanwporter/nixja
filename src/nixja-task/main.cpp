@@ -8,7 +8,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include <argparse/argparse.hpp>
 #include <expected_fs.hpp>
 #include <spdlog/spdlog.h>
 

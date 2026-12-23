@@ -22,7 +22,6 @@
         (import ./pkgs/tests { inherit self final; })
         // {
             nix = prev.nixVersions.nix_2_36;
-            tree-sitter-bash = import ./pkgs/tree-sitter-bash.nix { pkgs = final; };
 
             libninja = import ./pkgs/libninja.nix {
                 pkgs = final;
