@@ -124,19 +124,8 @@ struct StoreFile {
     std::filesystem::path file_relative;
 };
 
-/// TODO: This is the exact same as StoreFile
-struct Symlink {
-    /// Target of the symbolic link
-    std::filesystem::path target;
-
-    /// Location of the symbolic link relative to source_root
-    std::filesystem::path file_relative;
-};
-
 struct TaskSpec {
     std::vector<StoreFile> inputs;
-
-    std::vector<Symlink> symlinks;
 
     std::vector<std::filesystem::path> outputs;
 
@@ -189,13 +178,12 @@ bool is_within(const std::filesystem::path& path, const std::filesystem::path& r
 
 struct TaskInputs {
     std::vector<StoreFile> files;
-    std::vector<Symlink> symlinks;
     std::unordered_set<std::string> store_paths;
 
     std::unordered_set<std::filesystem::path> visited;
 };
 
-/// Import a validated local input and its symlink targets.
+/// Import a validated local input, resolving symlinks to their targets.
 Result<void> add_input_to_store(
     const std::filesystem::path& dependency,
     const nix::ref<nix::Store>& store,

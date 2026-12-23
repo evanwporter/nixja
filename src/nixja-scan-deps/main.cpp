@@ -198,7 +198,6 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 // under source_root
                 task.inputs = task_inputs.files;
 
-                task.symlinks = task_inputs.symlinks;
                 for (const auto& path : task_inputs.store_paths)
                     deps.store.insert(path);
             }
@@ -209,8 +208,10 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             std::vector<std::string> inputSrcs;
 
             // input files are also added to the input.src so they are available to the derivation
-            for (const auto& file : task.inputs)
-                inputSrcs.push_back(file.source_store_path.filename().string());
+            for (const auto& file : task.inputs) {
+                const auto [root, subpath] = store->toStorePath(file.source_store_path.string());
+                inputSrcs.push_back(fs::path(store->printStorePath(root)).filename().string());
+            }
 
             // HACK: add calculated path to nixja-task to input srcs
             inputSrcs.push_back(fs::path(store->printStorePath(task_store_path)).filename().string());

@@ -245,19 +245,12 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
     for (const auto& output : spec.outputs)
         outputs += shell_quote(output.string()) + " ";
 
-    std::string symlinks;
-    for (const auto& link : spec.symlinks)
-        symlinks += shell_quote(
-                        link.target.string() + ":" + link.file_relative.string())
-            + " ";
-
     return fmt::format(
         "mkdir -p {0} && cd {0} && {1} "
-        "-i {2} -s {3} -o {4} -C {5}{6}{7}{8} -- {9}",
+        "-i {2} -o {3} -C {4}{5}{6}{7} -- {8}",
         shell_quote(spec.source_root.string()),
         shell_quote(task_command.string()),
         inputs,
-        symlinks,
         outputs,
         shell_quote(spec.build_relative.string()),
         spec.phony ? " --phony" : "",
@@ -403,43 +396,17 @@ Result<void> add_input_to_store(
         return { };
 
     try {
-        if (fs::is_symlink(absolute)) {
-            // This is the base file the symlink points too
-            const auto target = fs::read_symlink(absolute);
-
-            inputs.symlinks.push_back({
-                .target = target,
-                .file_relative = absolute.lexically_relative(source_root),
-            });
-
-            // The base file relative to the directory containing the symlink
-            const auto resolved = (absolute.parent_path() / target)
-                                      .lexically_normal();
-
-            // Add the base file to the store
-            TRY(add_input_to_store(
-                resolved,
-                store,
-                source_root,
-                build_root,
-                inputs));
-
-            return { };
-        }
-
-        // TODO: Track a global visited list so I don't have to rehash excessively
-
-        // Otherwise we add it to the store
-        const auto stored = store->addToStore(
-            nixja_store_name(
-                absolute.filename().string(),
-                "nixja-scan-deps"),
-            nix::makeFSSourceAccessor(absolute),
-            nix::ContentAddressMethod::Raw::NixArchive);
+        const auto resolved = fs::canonical(absolute);
+        const auto stored = store->isInStore(resolved.string())
+            ? resolved
+            : fs::path(store->printStorePath(store->addToStore(
+                  nixja_store_name(absolute.filename().string(), "nixja-scan-deps"),
+                  nix::makeFSSourceAccessor(resolved),
+                  nix::ContentAddressMethod::Raw::NixArchive)));
 
         // Add it to our input files
         inputs.files.push_back({
-            .source_store_path = store->printStorePath(stored),
+            .source_store_path = stored,
             .file_relative = absolute.lexically_relative(source_root),
         });
 
