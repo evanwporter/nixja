@@ -17,9 +17,6 @@
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
 
-#include <tree_sitter/api.h>
-#include <tree_sitter/tree-sitter-bash.h>
-
 #include <nix/store/downstream-placeholder.hh>
 #include <nix/store/globals.hh>
 #include <nix/store/store-api.hh>
@@ -912,7 +909,6 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
     const auto final_drv = TRY(writeDerivation(store, {
                                                           .name = final_name,
                                                           .storeNamePrefix = "",
-                                                          .linkPhase = "",
                                                           .buildPhase = "",
                                                           .installPhase = install,
                                                           .outputMethod = "nar",

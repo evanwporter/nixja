@@ -25,8 +25,6 @@ pkgs.stdenv.mkDerivation {
         llvmPackages_22.llvm
         llvmPackages_22.clang
         llvmPackages_22.clang-unwrapped
-        tree-sitter
-        tree-sitter-bash
     ];
 
     buildFlags = [ "nixja" ];

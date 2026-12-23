@@ -17,8 +17,6 @@ target_link_libraries(nixja-tests PRIVATE
     clangBasic
     LLVMSupport
     fmt::fmt
-    PkgConfig::TREE_SITTER
-    PkgConfig::TREE_SITTER_BASH
 )
 
 include(GoogleTest)

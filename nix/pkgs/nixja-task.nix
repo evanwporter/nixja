@@ -23,8 +23,6 @@ pkgs.stdenv.mkDerivation {
         pkgs.llvmPackages_22.llvm
         pkgs.llvmPackages_22.clang
         pkgs.llvmPackages_22.clang-unwrapped
-        pkgs.tree-sitter
-        pkgs.tree-sitter-bash
     ];
 
     buildFlags = [ "nixja-task" ];
