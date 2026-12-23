@@ -447,6 +447,8 @@ Result<void> process_static_edge(
     });
     for (const auto& input : processed.store_inputs)
         inputSrcs.push_back(input);
+    for (const auto& input : inputs.store_paths)
+        inputSrcs.push_back(fs::path(input).filename().string());
     for (const auto& input : task_spec.inputs) {
         if (!store->isInStore(input.source_store_path.string()))
             continue;

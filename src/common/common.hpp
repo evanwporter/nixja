@@ -196,6 +196,7 @@ bool is_within(const std::filesystem::path& path, const std::filesystem::path& r
 struct TaskInputs {
     std::vector<StoreFile> files;
     std::vector<Symlink> symlinks;
+    std::unordered_set<std::string> store_paths;
 
     std::unordered_set<std::filesystem::path> visited;
 };
