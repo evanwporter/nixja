@@ -18,44 +18,24 @@
 
 namespace fs = expected_fs;
 
-Result<StoreFile> parseStoreFile(const std::string& input) {
+template <typename T>
+Result<T> parseInput(const std::string& input) {
     const auto pos = input.find(':');
 
     if (pos == std::string::npos)
         return Err("Invalid input format: {}", input);
 
-    const fs::path store_path = input.substr(0, pos);
-    const fs::path relative_path = input.substr(pos + 1);
+    const fs::path source = input.substr(0, pos);
+    const fs::path destination = input.substr(pos + 1);
 
-    if (store_path.empty() || relative_path.empty() || relative_path.is_absolute())
-        return Err("Invalid store file: {}", input);
-
-    return StoreFile {
-        .source_store_path = store_path,
-        .file_relative = relative_path,
-    };
-}
-
-Result<Symlink> parseSymlink(const std::string& input) {
-    const auto pos = input.find(':');
-
-    if (pos == std::string::npos)
-        return Err("Invalid symlink format: {}", input);
-
-    const fs::path target = input.substr(0, pos);
-    const fs::path relative_path = input.substr(pos + 1);
-
-    if (target.empty()
-        || relative_path.empty()
-        || relative_path.is_absolute()
-        || !is_within(relative_path, ".")) {
-        return Err("Invalid symlink: {}", input);
+    if (source.empty()
+        || destination.empty()
+        || destination.is_absolute()
+        || !is_within(destination, ".")) {
+        return Err("Invalid input: {}", input);
     }
 
-    return Symlink {
-        .target = target,
-        .file_relative = relative_path,
-    };
+    return T { source, destination };
 }
 
 // Directory inputs must remain writable containers: another input may be
@@ -301,13 +281,13 @@ Result<void> nixja_task(
     store_files.reserve(inputs.size());
 
     for (const auto& input : inputs)
-        store_files.push_back(TRY(parseStoreFile(input)));
+        store_files.push_back(TRY(parseInput<StoreFile>(input)));
 
     std::vector<Symlink> symbolic_links;
     symbolic_links.reserve(symlinks.size());
 
     for (const auto& symlink : symlinks)
-        symbolic_links.push_back(TRY(parseSymlink(symlink)));
+        symbolic_links.push_back(TRY(parseInput<Symlink>(symlink)));
 
     for (const auto& output : outputs)
         spdlog::debug("Expected output: {}", output.string());
