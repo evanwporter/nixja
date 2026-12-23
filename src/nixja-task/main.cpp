@@ -44,17 +44,24 @@ Result<void> stageDirectory(
     const fs::path& source,
     const fs::path& destination,
     const std::unordered_set<fs::path>& overlay_directories) {
+
     std::error_code ec;
     const auto status = std::filesystem::symlink_status(destination, ec);
+
     if (ec && ec != std::errc::no_such_file_or_directory)
         return Err("Cannot inspect staging directory '{}': {}", destination.string(), ec.message());
+
     if (std::filesystem::is_symlink(status)) {
+        /// Absolute, resolved path to the symlinks target
         const auto previous = std::filesystem::canonical(destination, ec);
+
         if (ec)
             return Err("Cannot resolve staging directory '{}': {}", destination.string(), ec.message());
+
         TRY_EC(fs::remove(destination));
         TRY(stageDirectory(previous, destination, overlay_directories));
     }
+
     TRY_EC(fs::create_directories(destination));
     std::filesystem::directory_iterator entries(source, ec);
     if (ec)
@@ -71,11 +78,14 @@ Result<void> stageDirectory(
 
         if (ec)
             return Err("Cannot inspect input '{}': {}", entry.path().string(), ec.message());
+
         const bool overlay_link = std::filesystem::is_symlink(status)
             && overlay_directories.contains(target)
             && entry.is_directory(ec);
+
         if (ec && ec != std::errc::no_such_file_or_directory)
             return Err("Cannot inspect input '{}': {}", entry.path().string(), ec.message());
+
         ec.clear();
         if (std::filesystem::is_directory(status) || overlay_link) {
             TRY(stageDirectory(entry.path(), target, overlay_directories));
