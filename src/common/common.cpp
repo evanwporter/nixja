@@ -234,23 +234,30 @@ static std::string shell_quote(std::string_view value) {
 }
 
 std::string make_task_command(const TaskSpec& spec, const fs::path& task_command) {
+
     std::string inputs;
     for (const auto& input : spec.inputs)
-        inputs += shell_quote(input.source_store_path.string() + ":" + input.file_relative.string()) + " ";
+        inputs += shell_quote(
+                      input.source_store_path.string() + ":" + input.file_relative.string())
+            + " ";
 
     std::string outputs;
     for (const auto& output : spec.outputs)
         outputs += shell_quote(output.string()) + " ";
 
     return fmt::format(
-        "mkdir -p {0} && cd {0} && {1} -i {2} -o {3} -C {4}{5}{6} -- {7}",
+        "mkdir -p {0} && cd {0} && {1} "
+        "-i {2} -o {3} -C {4}{5}{6}{7} -- {8}",
         shell_quote(spec.source_root.string()),
         shell_quote(task_command.string()),
         inputs,
         outputs,
         shell_quote(spec.build_relative.string()),
         spec.phony ? " --phony" : "",
-        spec.description.empty() ? "" : fmt::format(" -d {}", shell_quote(spec.description)),
+        spec.exec_only ? " --exec-only" : "",
+        spec.description.empty()
+            ? ""
+            : fmt::format(" -d {}", shell_quote(spec.description)),
         shell_quote(spec.command));
 }
 
@@ -366,38 +373,47 @@ Result<void> validate_output_path(
     return { };
 }
 
-// TODO: Check if I really need to return a StoreFile
-Result<StoreFile> add_input_to_store(
+Result<void> add_input_to_store(
     const fs::path& path,
     const nix::ref<nix::Store>& store,
     const fs::path& source_root,
-    const fs::path& build_root) {
-
-    if (path.is_absolute())
-        return Err(
-            "Expected a local dependency: {}",
-            path.string());
+    const fs::path& build_root,
+    TaskInputs& inputs) {
 
     TRY(validate_input_path(
         path, source_root, build_root, store));
 
     const auto absolute = (build_root / path).lexically_normal();
 
-    const auto file = fs::canonical(absolute);
+    if (store->isInStore(absolute.string())) {
+        const auto [root, subpath] = store->toStorePath(absolute.string());
+        inputs.store_paths.insert(store->printStorePath(root));
+        return { };
+    }
+
+    // Early exit if we've already added this file to the store
+    if (!inputs.visited.insert(absolute).second)
+        return { };
 
     try {
-        const auto stored = store->addToStore(
-            nixja_store_name(
-                absolute.filename().string(),
-                "nixja-scan-deps"),
-            nix::makeFSSourceAccessor(file),
-            nix::ContentAddressMethod::Raw::NixArchive);
+        const auto resolved = fs::canonical(absolute);
+        const auto stored = store->isInStore(resolved.string())
+            ? resolved
+            : fs::path(store->printStorePath(store->addToStore(
+                  nixja_store_name(absolute.filename().string(), "nixja-scan-deps"),
+                  nix::makeFSSourceAccessor(resolved),
+                  nix::ContentAddressMethod::Raw::NixArchive)));
 
-        return StoreFile {
-            .source_store_path = store->printStorePath(stored),
+        // Add it to our input files
+        inputs.files.push_back({
+            .source_store_path = stored,
             .file_relative = absolute.lexically_relative(source_root),
-        };
+        });
+
+        return { };
+
     } catch (const std::exception& error) {
+        /// TODO: figure what here might throw
         return Err(
             "Failed to import dependency '{}': {}",
             absolute.string(),

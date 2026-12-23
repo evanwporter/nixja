@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include <sys/wait.h>
@@ -18,25 +19,83 @@
 
 namespace fs = expected_fs;
 
-Result<StoreFile> parseStoreFile(const std::string& input) {
+Result<StoreFile> parseInput(const std::string& input) {
     const auto pos = input.find(':');
 
     if (pos == std::string::npos)
         return Err("Invalid input format: {}", input);
 
-    const fs::path store_path = input.substr(0, pos);
-    const fs::path relative_path = input.substr(pos + 1);
+    const fs::path source = input.substr(0, pos);
+    const fs::path destination = input.substr(pos + 1);
 
-    if (store_path.empty() || relative_path.empty() || relative_path.is_absolute())
-        return Err("Invalid store file: {}", input);
+    if (source.empty()
+        || destination.empty()
+        || destination.is_absolute()
+        || !is_within(destination, ".")) {
+        return Err("Invalid input: {}", input);
+    }
 
-    return StoreFile {
-        .source_store_path = store_path,
-        .file_relative = relative_path,
-    };
+    return StoreFile { source, destination };
 }
 
-// TODO: This can be made simpler
+// Directory inputs must remain writable containers: another input may be
+// staged below them, including a generated file that replaces a source file.
+Result<void> stageDirectory(
+    const fs::path& source,
+    const fs::path& destination,
+    const std::unordered_set<fs::path>& overlay_directories) {
+
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(destination, ec);
+
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Err("Cannot inspect staging directory '{}': {}", destination.string(), ec.message());
+
+    if (std::filesystem::is_symlink(status)) {
+        /// Absolute, resolved path to the symlinks target
+        const auto previous = std::filesystem::canonical(destination, ec);
+
+        if (ec)
+            return Err("Cannot resolve staging directory '{}': {}", destination.string(), ec.message());
+
+        TRY_EC(fs::remove(destination));
+        TRY(stageDirectory(previous, destination, overlay_directories));
+    }
+
+    TRY_EC(fs::create_directories(destination));
+    std::filesystem::directory_iterator entries(source, ec);
+    if (ec)
+        return Err("Cannot read input directory '{}': {}", source.string(), ec.message());
+
+    // Iterates through every file and folder under `source` and symlinks the files to a
+    // location under destination, and creates folders where needed.
+    // For example:
+    //   src -> /nix/store/.../src/
+    //   src/main.cpp -> /nix/store/...-src_main.cpp
+    for (const auto& entry : entries) {
+        const auto target = destination / entry.path().filename();
+        const auto status = entry.symlink_status(ec);
+
+        if (ec)
+            return Err("Cannot inspect input '{}': {}", entry.path().string(), ec.message());
+
+        const bool overlay_link = std::filesystem::is_symlink(status)
+            && overlay_directories.contains(target)
+            && entry.is_directory(ec);
+
+        if (ec && ec != std::errc::no_such_file_or_directory)
+            return Err("Cannot inspect input '{}': {}", entry.path().string(), ec.message());
+
+        ec.clear();
+        if (std::filesystem::is_directory(status) || overlay_link) {
+            TRY(stageDirectory(entry.path(), target, overlay_directories));
+        } else {
+            TRY_EC(fs::remove(target));
+            TRY_EC(fs::create_symlink(entry.path(), target));
+        }
+    }
+    return { };
+}
 
 /**
  * @brief Links all the necessary files from the nix store to the path under source_root.
@@ -51,13 +110,32 @@ Result<void> linkPhase(
     const fs::path& build_relative) {
 
     TRY_EC(fs::create_directories(source_root));
+    std::unordered_set<fs::path> overlay_directories;
+    for (const auto& input : inputs) {
+        auto path = (source_root / input.file_relative).lexically_normal();
+        while (path != source_root && overlay_directories.insert(path).second)
+            path = path.parent_path();
+    }
     for (const auto& store_file : inputs) {
+
+        // Stage inputs from the Nix store.
         const auto destination = source_root / store_file.file_relative;
+
         TRY_EC(fs::create_directories(destination.parent_path()));
-        // Inputs produced by an earlier edge replace a source-tree symlink at
-        // the same location.
-        TRY_EC(fs::remove(destination));
-        TRY_EC(fs::create_symlink(store_file.source_store_path, destination));
+
+        if (TRY_EC(fs::is_directory(store_file.source_store_path))) {
+            TRY(stageDirectory(store_file.source_store_path, destination.lexically_normal(), overlay_directories));
+        } else {
+            std::error_code error;
+            std::filesystem::remove(destination, error);
+            if (error)
+                return Err(
+                    "Cannot replace staged input '{}' from '{}': {}",
+                    destination.string(),
+                    store_file.source_store_path.string(),
+                    error.message());
+            TRY_EC(fs::create_symlink(store_file.source_store_path, destination));
+        }
     }
 
     TRY_EC(fs::create_directories(source_root / build_relative));
@@ -78,6 +156,14 @@ Result<void> buildPhase(
 
     // Create the output directories
     for (const auto& output : outputs) {
+        // A previous build's output may be present in the source snapshot.
+        // Remove its symlink so the command can create a fresh file.
+        std::error_code status_error;
+        const auto status = std::filesystem::symlink_status(output, status_error);
+        if (status_error && status_error != std::errc::no_such_file_or_directory)
+            return Err("Cannot inspect output '{}': {}", output.string(), status_error.message());
+        if (std::filesystem::is_symlink(status))
+            TRY_EC(fs::remove(output));
         const fs::path parent = fs::path(output).parent_path();
         if (!parent.empty())
             TRY_EC(fs::create_directories(parent));
@@ -102,6 +188,9 @@ Result<void> buildPhase(
 
     if (status == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
         return Err("[nixja-task] Command failed: {}\n{}", command, logs);
+
+    if (!logs.empty())
+        spdlog::info("{}", logs);
 
     return { };
 }
@@ -206,7 +295,8 @@ Result<void> nixja_task(
     const fs::path& build_relative,
     const std::string& command,
     const std::string& description,
-    bool phony) {
+    const bool phony,
+    const bool exec_only) {
 
     spdlog::debug("Build relative: {}", build_relative.string());
     spdlog::debug("Command: {}", command);
@@ -215,28 +305,47 @@ Result<void> nixja_task(
     store_files.reserve(inputs.size());
 
     for (const auto& input : inputs)
-        store_files.push_back(TRY(parseStoreFile(input)));
+        store_files.push_back(TRY(parseInput(input)));
 
     for (const auto& output : outputs)
         spdlog::debug("Expected output: {}", output.string());
 
+    if (phony && exec_only)
+        return Err("--phony and --exec-only are mutually exclusive");
+
+    if (exec_only && !outputs.empty())
+        return Err("--exec-only does not accept task outputs");
+
     if (phony)
-        // Phony edges can skip the link, build and fixup phase, and instead just install
-        // directly from the inputs
-        return installPhonyOutputs(store_files, outputs, build_relative);
+        return installPhonyOutputs(
+            store_files, outputs, build_relative);
 
     const char* nix_build_top_env = std::getenv("NIX_BUILD_TOP");
     if (!nix_build_top_env)
         return Err("[nixja-task] NIX_BUILD_TOP is not set. Are you in a derivation?\n");
 
     const fs::path source_root = TRY_EC(fs::current_path());
+
     spdlog::debug("Source root: {}", source_root.string());
 
     spdlog::debug("Starting link phase");
-    TRY(linkPhase(store_files, source_root, build_relative));
+    TRY(linkPhase(
+        store_files,
+        source_root,
+        build_relative));
 
     spdlog::debug("Starting build phase");
-    TRY(buildPhase(store_files, outputs, source_root, build_relative, description, command));
+    TRY(buildPhase(
+        store_files,
+        outputs,
+        source_root,
+        build_relative,
+        description,
+        command));
+
+    if (exec_only)
+        return { };
+
     spdlog::debug("Starting fixup phase");
     TRY(fixupPhase(store_files, outputs));
 
@@ -251,9 +360,7 @@ int main(int argc, char* argv[]) {
     init_logging("nixja-task");
 
     /// Combine following block with nixja-scan-deps
-    std::vector<std::string>
-        inputs;
-    std::vector<std::string> outputs;
+    std::vector<std::string> inputs, outputs;
 
     std::vector<std::string>* current_list = nullptr;
 
@@ -262,6 +369,7 @@ int main(int argc, char* argv[]) {
     /// The Ninja working directory relative to project_root.
     fs::path build_relative = ".";
     bool phony = false;
+    bool exec_only = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -270,6 +378,8 @@ int main(int argc, char* argv[]) {
             break;
         else if (arg == "--phony") {
             phony = true;
+        } else if (arg == "--exec-only") {
+            exec_only = true;
         } else if (arg == "-i") {
             current_list = &inputs;
         } else if (arg == "-o") {
@@ -311,7 +421,8 @@ int main(int argc, char* argv[]) {
         build_relative,
         command,
         description,
-        phony);
+        phony,
+        exec_only);
 
     if (!result) {
         std::cerr << result.error() << '\n';

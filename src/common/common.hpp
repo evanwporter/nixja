@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <unordered_set>
 #include <utility>
 
 #include <fmt/format.h>
@@ -142,6 +143,7 @@ struct TaskSpec {
     std::string description;
 
     bool phony = false;
+    bool exec_only = false;
 };
 
 /// Render the Bash builder command for a TaskSpec.
@@ -174,12 +176,26 @@ std::string arguments_after_separator(int argc, char* argv[]);
 /// Determine whether one path is lexically contained within another.
 bool is_within(const std::filesystem::path& path, const std::filesystem::path& root);
 
-/// Import a validated local input into the Nix store.
-Result<StoreFile> add_input_to_store(
+struct TaskInputs {
+    /// TODO: I could combine store_paths and files maybe
+
+    /// StoreFiles that will be passed onto nixja-task
+    std::vector<StoreFile> files;
+
+    /// Store Paths that shall be used for input.srcs
+    std::unordered_set<std::string> store_paths;
+
+    /// The set of visited paths
+    std::unordered_set<std::filesystem::path> visited;
+};
+
+/// Import a validated local input, resolving symlinks to their targets.
+Result<void> add_input_to_store(
     const std::filesystem::path& dependency,
     const nix::ref<nix::Store>& store,
     const std::filesystem::path& source_root,
-    const std::filesystem::path& dependency_root);
+    const std::filesystem::path& dependency_root,
+    TaskInputs& inputs);
 
 /// Normalize a path to either:
 /// - a relative path from build_root to a location under source_root
