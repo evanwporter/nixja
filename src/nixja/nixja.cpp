@@ -912,7 +912,6 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
     const auto final_drv = TRY(writeDerivation(store, {
                                                           .name = final_name,
                                                           .storeNamePrefix = "",
-                                                          .linkPhase = "",
                                                           .buildPhase = "",
                                                           .installPhase = install,
                                                           .outputMethod = "nar",
