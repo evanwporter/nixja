@@ -18,8 +18,7 @@
 
 namespace fs = expected_fs;
 
-template <typename T>
-Result<T> parseInput(const std::string& input) {
+Result<StoreFile> parseInput(const std::string& input) {
     const auto pos = input.find(':');
 
     if (pos == std::string::npos)
@@ -35,7 +34,7 @@ Result<T> parseInput(const std::string& input) {
         return Err("Invalid input: {}", input);
     }
 
-    return T { source, destination };
+    return StoreFile { source, destination };
 }
 
 // Directory inputs must remain writable containers: another input may be
@@ -77,7 +76,6 @@ Result<void> stageDirectory(const fs::path& source, const fs::path& destination)
  */
 Result<void> linkPhase(
     const std::vector<StoreFile>& inputs,
-    const std::vector<Symlink>& symlinks,
     const fs::path& source_root,
     const fs::path& build_relative) {
 
@@ -102,15 +100,6 @@ Result<void> linkPhase(
                     error.message());
             TRY_EC(fs::create_symlink(store_file.source_store_path, destination));
         }
-    }
-
-    // Reconstruct original filesystem symlinks.
-    for (const auto& symlink : symlinks) {
-        const auto destination = source_root / symlink.file_relative;
-
-        TRY_EC(fs::create_directories(destination.parent_path()));
-        TRY_EC(fs::remove(destination));
-        TRY_EC(fs::create_symlink(symlink.target, destination));
     }
 
     TRY_EC(fs::create_directories(source_root / build_relative));
@@ -266,7 +255,6 @@ Result<void> installPhonyOutputs(
 
 Result<void> nixja_task(
     const std::vector<std::string>& inputs,
-    const std::vector<std::string>& symlinks,
     const std::vector<fs::path>& outputs,
     const fs::path& build_relative,
     const std::string& command,
@@ -281,13 +269,7 @@ Result<void> nixja_task(
     store_files.reserve(inputs.size());
 
     for (const auto& input : inputs)
-        store_files.push_back(TRY(parseInput<StoreFile>(input)));
-
-    std::vector<Symlink> symbolic_links;
-    symbolic_links.reserve(symlinks.size());
-
-    for (const auto& symlink : symlinks)
-        symbolic_links.push_back(TRY(parseInput<Symlink>(symlink)));
+        store_files.push_back(TRY(parseInput(input)));
 
     for (const auto& output : outputs)
         spdlog::debug("Expected output: {}", output.string());
@@ -313,7 +295,6 @@ Result<void> nixja_task(
     spdlog::debug("Starting link phase");
     TRY(linkPhase(
         store_files,
-        symbolic_links,
         source_root,
         build_relative));
 
@@ -343,7 +324,7 @@ int main(int argc, char* argv[]) {
     init_logging("nixja-task");
 
     /// Combine following block with nixja-scan-deps
-    std::vector<std::string> inputs, outputs, symlinks;
+    std::vector<std::string> inputs, outputs;
 
     std::vector<std::string>* current_list = nullptr;
 
@@ -367,8 +348,6 @@ int main(int argc, char* argv[]) {
             current_list = &inputs;
         } else if (arg == "-o") {
             current_list = &outputs;
-        } else if (arg == "-s") {
-            current_list = &symlinks;
         } else if (arg == "-C") {
             if (i + 1 >= argc) {
                 std::cerr << "Missing value for -C\n";
@@ -402,7 +381,6 @@ int main(int argc, char* argv[]) {
 
     const auto result = nixja_task(
         inputs,
-        symlinks,
         output_paths,
         build_relative,
         command,
