@@ -252,9 +252,8 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
             + " ";
 
     return fmt::format(
-        "mkdir -p {} && cd {} && {} "
-        "-i {} -s {} -o {} -C {}{}{}{} -- {}",
-        shell_quote(spec.source_root.string()),
+        "mkdir -p {0} && cd {0} && {1} "
+        "-i {2} -s {3} -o {4} -C {5}{6}{7}{8} -- {9}",
         shell_quote(spec.source_root.string()),
         shell_quote(task_command.string()),
         inputs,
