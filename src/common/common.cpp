@@ -234,9 +234,12 @@ static std::string shell_quote(std::string_view value) {
 }
 
 std::string make_task_command(const TaskSpec& spec, const fs::path& task_command) {
+
     std::string inputs;
     for (const auto& input : spec.inputs)
-        inputs += shell_quote(input.source_store_path.string() + ":" + input.file_relative.string()) + " ";
+        inputs += shell_quote(
+                      input.source_store_path.string() + ":" + input.file_relative.string())
+            + " ";
 
     std::string outputs;
     for (const auto& output : spec.outputs)
@@ -244,12 +247,14 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
 
     std::string symlinks;
     for (const auto& link : spec.symlinks)
-        symlinks += shell_quote(link.target.string() + ":" + link.file_relative.string())
+        symlinks += shell_quote(
+                        link.target.string() + ":" + link.file_relative.string())
             + " ";
 
     return fmt::format(
-        "mkdir -p {0} && cd {0} && {1} "
-        "-i {2} -s {3} -o {4} -C {5}{6}{7}{8} -- {9}",
+        "mkdir -p {} && cd {} && {} "
+        "-i {} -s {} -o {} -C {}{}{}{} -- {}",
+        shell_quote(spec.source_root.string()),
         shell_quote(spec.source_root.string()),
         shell_quote(task_command.string()),
         inputs,
@@ -257,9 +262,11 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         outputs,
         shell_quote(spec.build_relative.string()),
         spec.phony ? " --phony" : "",
-        spec.description.empty() ? "" : fmt::format(" -d {}", shell_quote(spec.description)),
-        shell_quote(spec.command),
-        spec.exec_only ? " --exec-only" : "");
+        spec.exec_only ? " --exec-only" : "",
+        spec.description.empty()
+            ? ""
+            : fmt::format(" -d {}", shell_quote(spec.description)),
+        shell_quote(spec.command));
 }
 
 bool is_within(const fs::path& path, const fs::path& root) {
