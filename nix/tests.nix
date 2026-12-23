@@ -70,6 +70,13 @@
                     )
                 ) examples
                 // {
+                    example-symlink-alias = pkgs.runCommand "nixja-symlink-alias-check" {
+                        built = pkgs.example-symlink-alias.target;
+                    } ''
+                        printf 'symlink alias preserved\n' > expected
+                        cmp expected "$built/result.txt"
+                        touch "$out"
+                    '';
                     example-static-source = pkgs.runCommand "nixja-static-source-check" {
                         built = pkgs.example-static-source.target;
                     } ''

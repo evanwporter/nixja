@@ -115,3 +115,4 @@
 
 52. Add tests for the `-f` arg
 
+53. Fix symlink alias CI test
