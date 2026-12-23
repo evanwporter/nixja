@@ -128,5 +128,20 @@
         name = "example-symlink-alias";
         src = self.outPath + "/tests/data/symlink-alias";
         target = "result.txt";
+        NIXJA_STATIC_EXPLICIT_INPUTS_ONLY = 0;
+    };
+
+    example-symlink-alias-explicit = final.mkNinjaPackage {
+        name = "example-symlink-alias-explicit";
+        src = self.outPath + "/tests/data/symlink-alias";
+        target = "explicit-result.txt";
+        NIXJA_STATIC_EXPLICIT_INPUTS_ONLY = 1;
+    };
+
+    example-symlink-generated-explicit = final.mkNinjaPackage {
+        name = "example-symlink-generated-explicit";
+        src = self.outPath + "/tests/data/symlink-alias";
+        target = "result.txt";
+        NIXJA_STATIC_EXPLICIT_INPUTS_ONLY = 1;
     };
 }

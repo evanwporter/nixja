@@ -60,6 +60,9 @@ jobs:
                     - example-fmt-lib
                     - example-fmt-pch
                     - example-static-source
+                    - example-symlink-alias
+                    - example-symlink-alias-explicit
+                    - example-symlink-generated-explicit
                     - example-static-explicit-inputs
                     # - example-phony
                     - test-ninja

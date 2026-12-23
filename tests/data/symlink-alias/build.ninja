@@ -4,5 +4,9 @@ rule generate
 rule verify
   command = test -L alias && test alias/generated.txt -ef shared/generated.txt && cat alias/generated.txt > $out
 
+rule verify_explicit
+  command = (test -L alias || { echo 'alias is not a symlink'; exit 1; }) && (test alias/input.txt -ef shared/input.txt || { echo 'alias and target do not refer to the same file'; exit 1; }) && cat alias/input.txt > $out
+
 build alias/generated.txt: generate alias/input.txt
 build result.txt: verify alias/generated.txt
+build explicit-result.txt: verify_explicit alias/input.txt

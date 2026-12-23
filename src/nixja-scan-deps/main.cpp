@@ -197,6 +197,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 // input_files are passed to nixja-task because its needs to link these files to places
                 // under source_root
                 task.inputs = task_inputs.files;
+                task.symlinks = task_inputs.symlinks;
 
                 for (const auto& path : task_inputs.store_paths)
                     deps.store.insert(path);
