@@ -374,28 +374,6 @@ Result<void> validate_output_path(
     return { };
 }
 
-Result<EntryType> classify_input(const fs::path& path) {
-    std::error_code ec;
-    const auto status = fs::symlink_status(path, ec);
-
-    if (ec)
-        return Err(
-            "Cannot inspect '{}': {}",
-            path.string(),
-            ec.message());
-
-    if (fs::is_symlink(status))
-        return EntryType::Symlink;
-
-    if (fs::is_regular_file(status))
-        return EntryType::File;
-
-    if (fs::is_directory(status))
-        return EntryType::Directory;
-
-    return Err("Unsupported input type: {}", path.string());
-}
-
 Result<void> add_input_to_store(
     const fs::path& path,
     const nix::ref<nix::Store>& store,
