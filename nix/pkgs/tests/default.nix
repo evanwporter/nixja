@@ -6,7 +6,7 @@
     test-nixja = import ./nixja.nix final;
     test-clang = import ./clang.nix final;
     test-systemd = import ./systemd.nix final;
-    test-noctalia = import ./systemd.nix final;
+    test-noctalia = import ./noctalia.nix final;
 
     example-kati = final.mkKatiDerivation {
         name = "example-kati";
