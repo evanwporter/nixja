@@ -258,7 +258,8 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         spec.description.empty()
             ? ""
             : fmt::format(" -d {}", shell_quote(spec.description)),
-        shell_quote(spec.command), symlinks);
+        shell_quote(spec.command),
+        symlinks);
 }
 
 bool is_within(const fs::path& path, const fs::path& root) {
@@ -422,7 +423,8 @@ Result<void> add_input_to_store(
             if (!followed.insert(current).second)
                 return Err("Symlink cycle in input '{}'", absolute.string());
             inputs.symlinks.push_back({ target, current.lexically_relative(source_root) });
-            const auto next = (current.parent_path() / target / pending).lexically_normal();
+            const auto target_path = current.parent_path() / target;
+            const auto next = (pending.empty() ? target_path : target_path / pending).lexically_normal();
             if (!is_within(next, source_root))
                 return Err("Input symlink escapes source root: {}", current.string());
             pending = next.lexically_relative(source_root);
@@ -436,11 +438,10 @@ Result<void> add_input_to_store(
                   nix::ContentAddressMethod::Raw::NixArchive)));
 
         // Add it to our input files
+        const auto workspace_path = (pending.empty() ? current : current / pending).lexically_normal();
         inputs.files.push_back({
             .source_store_path = stored,
-            .file_relative = is_within(resolved, source_root)
-                ? resolved.lexically_relative(source_root)
-                : absolute.lexically_relative(source_root),
+            .file_relative = workspace_path.lexically_relative(source_root),
         });
 
         return { };

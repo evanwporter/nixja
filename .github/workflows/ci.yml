@@ -61,6 +61,7 @@ jobs:
                     - example-fmt-pch
                     - example-static-source
                     - example-symlink-alias
+                    - example-symlink-compile
                     - example-symlink-alias-explicit
                     - example-symlink-generated-explicit
                     - example-static-explicit-inputs

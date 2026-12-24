@@ -163,7 +163,11 @@ Result<void> linkPhase(
         if (store_file.file_relative != ".")
             TRY(stage_links());
 
-        TRY_EC(fs::create_directories(destination.parent_path()));
+        std::error_code parent_error;
+        std::filesystem::create_directories(destination.parent_path(), parent_error);
+        if (parent_error)
+            return Err("Cannot create parent directory for input '{}' from '{}': {}",
+                destination.string(), store_file.source_store_path.string(), parent_error.message());
 
         if (TRY_EC(fs::is_directory(store_file.source_store_path))) {
             TRY(stageDirectory(store_file.source_store_path, destination.lexically_normal(), overlay_directories));

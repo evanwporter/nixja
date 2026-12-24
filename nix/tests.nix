@@ -74,24 +74,30 @@
                     )
                 ) examples
                 // {
+                    example-symlink-compile = pkgs.runCommand "nixja-symlink-compile-check" {
+                        built = pkgs.example-symlink-compile.target;
+                    } ''
+                        test -s "$built/alias.o"
+                        touch "$out"
+                    '';
                     example-symlink-generated-explicit = pkgs.runCommand "nixja-symlink-generated-explicit-check" {
                         built = pkgs.example-symlink-generated-explicit.target;
                     } ''
-                        printf 'symlink alias preserved\n' > expected
+                        printf '// symlink alias preserved\n' > expected
                         cmp expected "$built/result.txt"
                         touch "$out"
                     '';
                     example-symlink-alias-explicit = pkgs.runCommand "nixja-symlink-alias-explicit-check" {
                         built = pkgs.example-symlink-alias-explicit.target;
                     } ''
-                        printf 'symlink alias preserved\n' > expected
+                        printf '// symlink alias preserved\n' > expected
                         cmp expected "$built/explicit-result.txt"
                         touch "$out"
                     '';
                     example-symlink-alias = pkgs.runCommand "nixja-symlink-alias-check" {
                         built = pkgs.example-symlink-alias.target;
                     } ''
-                        printf 'symlink alias preserved\n' > expected
+                        printf '// symlink alias preserved\n' > expected
                         cmp expected "$built/result.txt"
                         touch "$out"
                     '';

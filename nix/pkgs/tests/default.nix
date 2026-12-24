@@ -138,6 +138,12 @@
         NIXJA_STATIC_EXPLICIT_INPUTS_ONLY = 1;
     };
 
+    example-symlink-compile = final.mkNinjaPackage {
+        name = "example-symlink-compile";
+        src = self.outPath + "/tests/data/symlink-alias";
+        target = "alias.o";
+    };
+
     example-symlink-generated-explicit = final.mkNinjaPackage {
         name = "example-symlink-generated-explicit";
         src = self.outPath + "/tests/data/symlink-alias";
