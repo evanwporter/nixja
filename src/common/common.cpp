@@ -48,7 +48,7 @@ Result<nix::StorePath> writeDerivation(
         return Err("NIXJA_BASH must be set");
 
     /// Exact absolute path of bash
-    const auto bash = fs::path(bash_env);
+    const auto bash = std::string(bash_env);
 
     // TODO: Handle propagateBuildInputs, depsBuildBuild, depsBuildTarget, etc...
     // TODO: This specifically should be moved to nixja-gen, at the top level then common should just be forwarding this along
@@ -141,7 +141,7 @@ Result<nix::StorePath> writeDerivation(
         { "name", derivation_name },
         /// TODO: other symstems
         { "system", "x86_64-linux" },
-        { "builder", (bash / "bin" / "bash").string() },
+        { "builder", bash },
         { "version", 4u },
         {
             "args",
