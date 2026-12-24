@@ -2,6 +2,7 @@
     lib,
     coreutils,
     findutils,
+    gnused,
     which,
     bash,
     meson,
@@ -49,6 +50,7 @@ let
                 nixja-scan-deps
                 nixja-task
                 patchelf
+                gnused
             ]
             ++ nativeBuildInputs;
 
