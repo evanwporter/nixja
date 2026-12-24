@@ -7,6 +7,7 @@
     test-clang = import ./clang.nix final;
     test-systemd = import ./systemd.nix final;
     test-noctalia = import ./noctalia.nix final;
+    test-tmux = import ./tmux.nix final;
 
     example-kati = final.mkKatiDerivation {
         name = "example-kati";

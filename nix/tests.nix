@@ -167,6 +167,17 @@
                                 grep -F ${lib.escapeShellArg pkgs.noctalia.version} actual
                                 touch "$out"
                             '';
+                    test-tmux =
+                        pkgs.runCommand "nixja-test-tmux-check"
+                            {
+                                built = pkgs.test-tmux.target;
+                            }
+                            ''
+                                "$built/tmux" -V > actual
+                                printf '%s\n' ${lib.escapeShellArg "tmux ${pkgs.tmux.version}"} > expected
+                                cmp expected actual
+                                touch "$out"
+                            '';
                 };
         };
 }
