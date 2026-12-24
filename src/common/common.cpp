@@ -37,7 +37,7 @@ std::string nixja_store_name(const std::string_view name, const std::string_view
 }
 
 /// TODO: think about moving this out of the header file
-Result<nix::Derivation> buildDerivation(
+Result<nix::StorePath> writeDerivation(
     const nix::ref<nix::Store>& store,
     const DerivationSpec& spec) {
 
@@ -74,8 +74,8 @@ Result<nix::Derivation> buildDerivation(
 
     // nativeBuildInputs and buildInputs with a bin/ directory. Having a bin/ directory means it
     // should be added ot the path
-    std::vector<std::string>
-        inputBins;
+    // TODO: I think mkStandardDerivation already does something like this
+    std::vector<std::string> inputBins;
     for (const auto& input : buildInputs) {
         if (!store->isInStore(input))
             return Err("Build input is outside the Nix store: {}", input);
@@ -152,14 +152,8 @@ Result<nix::Derivation> buildDerivation(
         { "outputs", outputs },
     };
 
-    return nix::derivation::parseJsonAndValidate(*store, drv);
-}
+    const auto derivation = nix::derivation::parseJsonAndValidate(*store, drv);
 
-Result<nix::StorePath> writeDerivation(
-    const nix::ref<nix::Store>& store,
-    const DerivationSpec& spec) {
-
-    const auto derivation = TRY(buildDerivation(store, spec));
     const auto store_path = store->writeDerivation(derivation);
 
     spdlog::debug("Writing derivation too /nix/store/{}", store_path.to_string());
