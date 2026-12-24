@@ -3,6 +3,7 @@
     coreutils,
     findutils,
     which,
+    bash,
     cmake,
     nix,
     ninja,
@@ -89,6 +90,8 @@ let
             passthru = {
                 target = builtins.outputOf ninjaDrv.outPath "out";
             };
+
+            NIXJA_BASH = "${bash}/bin/bash";
         }
     );
 

@@ -42,8 +42,13 @@ Result<nix::StorePath> writeDerivation(
 
     const std::string derivation_name = nixja_store_name(spec.name, spec.storeNamePrefix);
 
+    const char* bash_env = std::getenv("NIXJA_BASH");
+
+    if (!bash_env || !*bash_env)
+        return Err("NIXJA_BASH must be set");
+
     /// Exact absolute path of bash
-    const auto bash = TRY(parse_which("bash", store));
+    const auto bash = fs::path(bash_env);
 
     // TODO: Handle propagateBuildInputs, depsBuildBuild, depsBuildTarget, etc...
     // TODO: This specifically should be moved to nixja-gen, at the top level then common should just be forwarding this along

@@ -3,6 +3,7 @@
     corePackages,
     nixja,
     stdenv,
+    bash,
 }:
 {
     name,
@@ -41,6 +42,8 @@ let
             __contentAddressed = true;
             outputHashMode = "text";
             outputHashAlgo = "sha256";
+
+            NIXJA_BASH = "${bash}/bin/bash";
         }
     );
 in
