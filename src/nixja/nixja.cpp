@@ -275,7 +275,9 @@ Result<void> create_derivation(
 
         /// For static edges this is the final output path. But for dynamic edges this is the derivation path
         /// that build the final output
-        const auto ca_output = nix::DownstreamPlaceholder::unknownCaOutput(drv_path, name);
+        const auto ca_output = nix::DownstreamPlaceholder::unknownCaOutput(
+            drv_path,
+            name);
 
         /// This is the output path of the derivation
         const std::string output_path = generates_drv
@@ -344,6 +346,7 @@ Result<ProcessedEdge> process_edge(
             if (edge->is_phony()
                 && std::find(result.outputs.begin(), result.outputs.end(), path) == result.outputs.end())
                 result.outputs.push_back(path);
+
         } else if (path.is_absolute()) {
             // Its already in the nix store
             const auto [root, subpath] = store->toStorePath(path.string());
@@ -351,7 +354,12 @@ Result<ProcessedEdge> process_edge(
         }
     }
     for (const auto* output : edge->is_phony() ? std::vector<Node*> { } : edge->outputs_) {
-        const auto path = TRY(normalize_path(output->path(), ctx.source_root, ctx.build_root, store));
+        const auto path = TRY(normalize_path(
+            output->path(),
+            ctx.source_root,
+            ctx.build_root,
+            store));
+
         TRY(validate_output_path(path, ctx.source_root, ctx.build_root, store));
         result.outputs.push_back(path);
     }
@@ -385,9 +393,20 @@ Result<void> process_static_edge(
 
     TaskSpec task_spec;
     task_spec.phony = edge->is_phony();
-    const char* narrow_inputs = std::getenv("NIXJA_STATIC_EXPLICIT_INPUTS_ONLY");
-    const bool explicit_inputs_only = narrow_inputs && std::string_view(narrow_inputs) == "1";
-    if (!explicit_inputs_only && !task_spec.phony)
+
+    const char* env = std::getenv("NIXJA_STATIC_FULL_SOURCE");
+
+    const bool has_depfile = !edge->GetBinding("depfile").empty();
+
+    if (has_depfile)
+        spdlog::warn(
+            "Non-compilation edge {} ({}) has a depfile; falling back to full source tree",
+            edge->id_,
+            edge->outputs_.front()->path());
+
+    const bool full_source = (env && std::string_view(env) != "0") || has_depfile;
+
+    if (full_source && !task_spec.phony)
         task_spec.inputs.push_back({ source_store_path, "." });
 
     task_spec.description = edge->GetBinding("description");

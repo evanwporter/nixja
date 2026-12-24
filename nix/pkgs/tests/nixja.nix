@@ -1,7 +1,7 @@
 final:
 final.mkCMakePackage {
     name = "test-nixja";
-    NIXJA_STATIC_EXPLICIT_INPUTS_ONLY = 1;
+    NIXJA_STATIC_FULL_SOURCE = 0;
     inherit (final.nixja) src nativeBuildInputs buildInputs cmakeFlags;
     target = "nixja";
 }
