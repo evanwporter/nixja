@@ -67,6 +67,7 @@ jobs:
                     - test-nix
                     - test-nixja
                     - test-systemd
+                    - test-noctalia
         steps:
             - uses: actions/checkout@v6
 
