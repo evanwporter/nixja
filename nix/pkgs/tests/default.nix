@@ -103,6 +103,7 @@
         name = "example-static-source";
         src = self.outPath + "/tests/data/static-source";
         target = "full.txt";
+        NIXJA_STATIC_FULL_SOURCE = 1;
     };
 
     example-static-explicit-inputs = final.mkNinjaPackage {
