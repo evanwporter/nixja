@@ -123,8 +123,14 @@ struct StoreFile {
     std::filesystem::path file_relative;
 };
 
+struct TaskSymlink {
+    std::filesystem::path target;
+    std::filesystem::path path;
+};
+
 struct TaskSpec {
     std::vector<StoreFile> inputs;
+    std::vector<TaskSymlink> symlinks;
 
     std::vector<std::filesystem::path> outputs;
 
@@ -183,6 +189,7 @@ struct TaskInputs {
 
     /// StoreFiles that will be passed onto nixja-task
     std::vector<StoreFile> files;
+    std::vector<TaskSymlink> symlinks;
 
     /// Store Paths that shall be used for input.srcs
     std::unordered_set<std::string> store_paths;

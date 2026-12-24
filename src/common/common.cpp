@@ -237,13 +237,17 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
                       input.source_store_path.string() + ":" + input.file_relative.string())
             + " ";
 
+    std::string symlinks;
+    for (const auto& link : spec.symlinks)
+        symlinks += shell_quote(link.target.string() + ":" + link.path.string()) + " ";
+
     std::string outputs;
     for (const auto& output : spec.outputs)
         outputs += shell_quote(output.string()) + " ";
 
     return fmt::format(
         "mkdir -p {0} && cd {0} && {1} "
-        "-i {2} -o {3} -C {4}{5}{6}{7} -- {8}",
+        "-i {2} -l {9} -o {3} -C {4}{5}{6}{7} -- {8}",
         shell_quote(spec.source_root.string()),
         shell_quote(task_command.string()),
         inputs,
@@ -254,7 +258,8 @@ std::string make_task_command(const TaskSpec& spec, const fs::path& task_command
         spec.description.empty()
             ? ""
             : fmt::format(" -d {}", shell_quote(spec.description)),
-        shell_quote(spec.command));
+        shell_quote(spec.command),
+        symlinks);
 }
 
 bool is_within(const fs::path& path, const fs::path& root) {
@@ -393,6 +398,38 @@ Result<void> add_input_to_store(
 
     try {
         const auto resolved = fs::canonical(absolute);
+        fs::path pending = absolute.lexically_relative(source_root);
+        fs::path current = source_root;
+        std::unordered_set<fs::path> followed;
+        while (!pending.empty()) {
+            auto part = pending.begin();
+            const auto component = *part++;
+            fs::path remainder;
+            for (; part != pending.end(); ++part)
+                remainder /= *part;
+            pending = remainder;
+            current = (current / component).lexically_normal();
+            std::error_code ec;
+            const auto status = std::filesystem::symlink_status(current, ec);
+            if (ec)
+                return Err("Cannot inspect input '{}': {}", current.string(), ec.message());
+            if (!std::filesystem::is_symlink(status))
+                continue;
+            const auto target = std::filesystem::read_symlink(current, ec);
+            if (ec)
+                return Err("Cannot read input symlink '{}': {}", current.string(), ec.message());
+            if (target.is_absolute())
+                break;
+            if (!followed.insert(current).second)
+                return Err("Symlink cycle in input '{}'", absolute.string());
+            inputs.symlinks.push_back({ target, current.lexically_relative(source_root) });
+            const auto target_path = current.parent_path() / target;
+            const auto next = (pending.empty() ? target_path : target_path / pending).lexically_normal();
+            if (!is_within(next, source_root))
+                return Err("Input symlink escapes source root: {}", current.string());
+            pending = next.lexically_relative(source_root);
+            current = source_root;
+        }
         const auto stored = store->isInStore(resolved.string())
             ? resolved
             : fs::path(store->printStorePath(store->addToStore(
@@ -401,9 +438,10 @@ Result<void> add_input_to_store(
                   nix::ContentAddressMethod::Raw::NixArchive)));
 
         // Add it to our input files
+        const auto workspace_path = (pending.empty() ? current : current / pending).lexically_normal();
         inputs.files.push_back({
             .source_store_path = stored,
-            .file_relative = absolute.lexically_relative(source_root),
+            .file_relative = workspace_path.lexically_relative(source_root),
         });
 
         return { };

@@ -424,6 +424,7 @@ Result<void> process_static_edge(
         task_spec.inputs.end(),
         inputs.files.begin(),
         inputs.files.end());
+    task_spec.symlinks = inputs.symlinks;
 
     for (const auto& path : processed.outputs)
         if (std::find(task_spec.outputs.begin(), task_spec.outputs.end(), path) == task_spec.outputs.end())

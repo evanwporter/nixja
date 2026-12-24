@@ -23,3 +23,7 @@ The rules for doing so are:
 Doing it this way ensures that each directory is still writable.
 
 `nixja-task` is provided with the store path to the file and the relative path.
+
+For an explicit input reached through a relative symlink, nixja also records
+the symlink and its target. `nixja-task` recreates the link and stages the file
+at its resolved path, so both names refer to the same input.

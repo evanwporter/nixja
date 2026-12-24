@@ -78,6 +78,19 @@ Result<void> stageDirectory(
         if (ec)
             return Err("Cannot inspect input '{}': {}", entry.path().string(), ec.message());
 
+        // Keep relative aliases pointing into the staged tree, so overlays
+        // through either path reach the same writable directory.
+        if (std::filesystem::is_symlink(status)) {
+            const auto link = std::filesystem::read_symlink(entry.path(), ec);
+            if (ec)
+                return Err("Cannot read input symlink '{}': {}", entry.path().string(), ec.message());
+            if (link.is_relative()) {
+                TRY_EC(fs::remove(target));
+                TRY_EC(fs::create_symlink(link, target));
+                continue;
+            }
+        }
+
         const bool overlay_link = std::filesystem::is_symlink(status)
             && overlay_directories.contains(target)
             && entry.is_directory(ec);
@@ -105,6 +118,7 @@ Result<void> stageDirectory(
  */
 Result<void> linkPhase(
     const std::vector<StoreFile>& inputs,
+    const std::vector<StoreFile>& symlinks,
     const fs::path& source_root,
     const fs::path& build_relative) {
 
@@ -115,12 +129,45 @@ Result<void> linkPhase(
         while (path != source_root && overlay_directories.insert(path).second)
             path = path.parent_path();
     }
+
+    bool links_staged = false;
+    const auto stage_links = [&]() -> Result<void> {
+        if (links_staged)
+            return { };
+        links_staged = true;
+        for (const auto& link : symlinks) {
+            const auto destination = source_root / link.file_relative;
+            TRY_EC(fs::create_directories(destination.parent_path()));
+
+            std::error_code ec;
+            const auto existing = std::filesystem::symlink_status(destination, ec);
+
+            if (!ec && std::filesystem::is_symlink(existing)
+                && std::filesystem::read_symlink(destination, ec) == link.source_store_path && !ec)
+                continue;
+
+            if (ec && ec != std::errc::no_such_file_or_directory)
+                return Err("Cannot inspect symlink '{}': {}", destination.string(), ec.message());
+
+            TRY_EC(fs::remove(destination));
+            TRY_EC(fs::create_symlink(link.source_store_path, destination));
+        }
+        return { };
+    };
+
     for (const auto& store_file : inputs) {
 
         // Stage inputs from the Nix store.
         const auto destination = source_root / store_file.file_relative;
 
-        TRY_EC(fs::create_directories(destination.parent_path()));
+        if (store_file.file_relative != ".")
+            TRY(stage_links());
+
+        std::error_code parent_error;
+        std::filesystem::create_directories(destination.parent_path(), parent_error);
+        if (parent_error)
+            return Err("Cannot create parent directory for input '{}' from '{}': {}",
+                destination.string(), store_file.source_store_path.string(), parent_error.message());
 
         if (TRY_EC(fs::is_directory(store_file.source_store_path))) {
             TRY(stageDirectory(store_file.source_store_path, destination.lexically_normal(), overlay_directories));
@@ -136,6 +183,8 @@ Result<void> linkPhase(
             TRY_EC(fs::create_symlink(store_file.source_store_path, destination));
         }
     }
+
+    TRY(stage_links());
 
     TRY_EC(fs::create_directories(source_root / build_relative));
 
@@ -274,6 +323,7 @@ Result<void> installPhonyOutputs(
 
 Result<void> nixja_task(
     const std::vector<std::string>& inputs,
+    const std::vector<std::string>& symlinks,
     const std::vector<fs::path>& outputs,
     const fs::path& build_relative,
     const std::string& command,
@@ -289,6 +339,14 @@ Result<void> nixja_task(
 
     for (const auto& input : inputs)
         store_files.push_back(TRY(parseInput(input)));
+
+    std::vector<StoreFile> task_symlinks;
+    for (const auto& link : symlinks) {
+        const auto parsed = TRY(parseInput(link));
+        if (parsed.source_store_path.is_absolute())
+            return Err("Expected relative symlink target: {}", parsed.source_store_path.string());
+        task_symlinks.push_back(parsed);
+    }
 
     for (const auto& output : outputs)
         spdlog::debug("Expected output: {}", output.string());
@@ -314,6 +372,7 @@ Result<void> nixja_task(
     spdlog::debug("Starting link phase");
     TRY(linkPhase(
         store_files,
+        task_symlinks,
         source_root,
         build_relative));
 
@@ -343,7 +402,7 @@ int main(int argc, char* argv[]) {
     init_logging("nixja-task");
 
     /// Combine following block with nixja-scan-deps
-    std::vector<std::string> inputs, outputs;
+    std::vector<std::string> inputs, outputs, symlinks;
 
     std::vector<std::string>* current_list = nullptr;
 
@@ -365,6 +424,8 @@ int main(int argc, char* argv[]) {
             exec_only = true;
         } else if (arg == "-i") {
             current_list = &inputs;
+        } else if (arg == "-l") {
+            current_list = &symlinks;
         } else if (arg == "-o") {
             current_list = &outputs;
         } else if (arg == "-C") {
@@ -400,6 +461,7 @@ int main(int argc, char* argv[]) {
 
     const auto result = nixja_task(
         inputs,
+        symlinks,
         output_paths,
         build_relative,
         command,
