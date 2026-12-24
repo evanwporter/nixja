@@ -275,7 +275,9 @@ Result<void> create_derivation(
 
         /// For static edges this is the final output path. But for dynamic edges this is the derivation path
         /// that build the final output
-        const auto ca_output = nix::DownstreamPlaceholder::unknownCaOutput(drv_path, name);
+        const auto ca_output = nix::DownstreamPlaceholder::unknownCaOutput(
+            drv_path,
+            name);
 
         /// This is the output path of the derivation
         const std::string output_path = generates_drv
@@ -344,6 +346,7 @@ Result<ProcessedEdge> process_edge(
             if (edge->is_phony()
                 && std::find(result.outputs.begin(), result.outputs.end(), path) == result.outputs.end())
                 result.outputs.push_back(path);
+
         } else if (path.is_absolute()) {
             // Its already in the nix store
             const auto [root, subpath] = store->toStorePath(path.string());
