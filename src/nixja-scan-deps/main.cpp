@@ -135,6 +135,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
         }
 
         ScanOptions scan_options;
+
         // Dependency-directives scanning omits files referenced by #embed.
         scan_options.mode = clang::dependencies::ScanningMode::CanonicalPreprocessing;
         const auto scan_results = clang_scan_deps(
