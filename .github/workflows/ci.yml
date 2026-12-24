@@ -66,6 +66,7 @@ jobs:
                     # - test-clang
                     - test-nix
                     - test-nixja
+                    - test-systemd
         steps:
             - uses: actions/checkout@v6
 
