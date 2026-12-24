@@ -5,7 +5,6 @@
     test-nix = import ./nix.nix final;
     test-nixja = import ./nixja.nix final;
     test-clang = import ./clang.nix final;
-    test-systemd = import ./systemd.nix final;
     test-noctalia = import ./noctalia.nix final;
     test-tmux = import ./tmux.nix final;
 

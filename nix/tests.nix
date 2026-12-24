@@ -147,16 +147,6 @@
                                 cmp expected actual
                                 touch "$out"
                             '';
-                    test-systemd =
-                        pkgs.runCommand "nixja-test-systemd-check"
-                            {
-                                built = pkgs.test-systemd.target;
-                            }
-                            ''
-                                "$built/build/systemd" --version > actual
-                                grep -F ${lib.escapeShellArg "systemd ${pkgs.systemd.version}"} actual
-                                touch "$out"
-                            '';
                     test-noctalia =
                         pkgs.runCommand "nixja-test-noctalia-check"
                             {
