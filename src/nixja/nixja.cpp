@@ -351,7 +351,12 @@ Result<ProcessedEdge> process_edge(
         }
     }
     for (const auto* output : edge->is_phony() ? std::vector<Node*> { } : edge->outputs_) {
-        const auto path = TRY(normalize_path(output->path(), ctx.source_root, ctx.build_root, store));
+        const auto path = TRY(normalize_path(
+            output->path(),
+            ctx.source_root,
+            ctx.build_root,
+            store));
+
         TRY(validate_output_path(path, ctx.source_root, ctx.build_root, store));
         result.outputs.push_back(path);
     }
