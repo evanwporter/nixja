@@ -36,7 +36,6 @@ std::string nixja_store_name(const std::string_view name, const std::string_view
     return prefix_with_separator + result;
 }
 
-/// TODO: think about moving this out of the header file
 Result<nix::StorePath> writeDerivation(
     const nix::ref<nix::Store>& store,
     const DerivationSpec& spec) {
