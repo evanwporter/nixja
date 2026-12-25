@@ -367,7 +367,9 @@ Result<void> add_input_to_store(
 
     try {
         const auto resolved = fs::canonical(absolute);
-        // TODO: I'm not sure this is a great way of handling this
+        // Check if it’s in the store. If it is then we separate the nix store path and
+        // the sub path and if the nix store path matches the sub math then it’s a top
+        // level object
         bool is_store_object = false;
         if (store->isInStore(resolved.string())) {
             const auto [root, subpath] = store->toStorePath(resolved.string());
