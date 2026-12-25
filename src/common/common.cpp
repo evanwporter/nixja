@@ -6,6 +6,7 @@
 #include <nix/store/derivations.hh>
 #include <nix/store/globals.hh>
 #include <nix/store/store-api.hh>
+#include <nix/util/serialise.hh>
 
 // macro conflict between spdlog and nix
 #ifdef debug
@@ -206,32 +207,28 @@ static std::string shell_quote(std::string_view value) {
     return result + "'";
 }
 
-std::string make_task_command(const TaskSpec& spec, const fs::path& task_command) {
-
-    std::string inputs;
+std::pair<std::string, std::string> make_task_command(const TaskSpec& spec, const fs::path& task_command, const nix::ref<nix::Store>& store) {
+    json inputs = json::array();
     for (const auto& input : spec.inputs)
-        inputs += shell_quote(
-                      input.source_store_path.string() + ":" + input.file_relative.string())
-            + " ";
-
-    std::string outputs;
+        inputs.push_back({ { "source_store_path", input.source_store_path.string() }, { "file_relative", input.file_relative.string() } });
+    json outputs = json::array();
     for (const auto& output : spec.outputs)
-        outputs += shell_quote(output.string()) + " ";
-
-    return fmt::format(
-        "mkdir -p {0} && cd {0} && {1} "
-        "-i {2} -o {3} -C {4}{5}{6}{7} -- {8}",
-        shell_quote(spec.source_root.string()),
-        shell_quote(task_command.string()),
-        inputs,
-        outputs,
-        shell_quote(spec.build_relative.string()),
-        spec.phony ? " --phony" : "",
-        spec.exec_only ? " --exec-only" : "",
-        spec.description.empty()
-            ? ""
-            : fmt::format(" -d {}", shell_quote(spec.description)),
-        shell_quote(spec.command));
+        outputs.push_back(output.string());
+    const std::string data = json({
+                                      { "inputs", inputs },
+                                      { "outputs", outputs },
+                                      { "source_root", spec.source_root.string() },
+                                      { "build_relative", spec.build_relative.string() },
+                                      { "command", spec.command },
+                                      { "description", spec.description },
+                                      { "phony", spec.phony },
+                                      { "exec_only", spec.exec_only },
+                                  })
+                                 .dump();
+    nix::StringSource source(data);
+    const auto path = store->addToStoreFromDump(source, "nixja-task.json", nix::FileSerialisationMethod::Flat, nix::ContentAddressMethod::Raw::Flat);
+    const auto printed = store->printStorePath(path);
+    return { fmt::format("{} --spec {}", shell_quote(task_command.string()), shell_quote(printed)), printed };
 }
 
 bool is_within(const fs::path& path, const fs::path& root) {
@@ -370,8 +367,9 @@ Result<void> add_input_to_store(
 
     try {
         const auto resolved = fs::canonical(absolute);
-        // A file below a store directory is not itself a store object. Import
-        // it separately so changes to other files do not change this input.
+        // Check if it’s in the store. If it is then we separate the nix store path and
+        // the sub path and if the nix store path matches the sub math then it’s a top
+        // level object
         bool is_store_object = false;
         if (store->isInStore(resolved.string())) {
             const auto [root, subpath] = store->toStorePath(resolved.string());
