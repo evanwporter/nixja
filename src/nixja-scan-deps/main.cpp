@@ -238,6 +238,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                                                             .buildPhase = make_task_command(task, task_command),
                                                             .outputMethod = "nar",
                                                             .inputSrcs = inputSrcs,
+                                                            .unsetEnv = { "src" },
                                                         }));
 
             auto* submit = dynamic_cast<nix::SubmitStore*>(store.get());

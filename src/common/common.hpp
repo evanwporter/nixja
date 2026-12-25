@@ -111,6 +111,9 @@ struct DerivationSpec {
     json inputSrcs = json::array();
     json inputDrvs = json::object();
 
+    /// Parent environment variables that should not affect this derivation.
+    std::vector<std::string> unsetEnv;
+
     /// TODO: Currently this is unused
     json extraEnv;
 };

@@ -107,6 +107,9 @@ Result<nix::StorePath> writeDerivation(
     for (const auto& output : spec.outputs)
         env.erase(output);
 
+    for (const auto& variable : spec.unsetEnv)
+        env.erase(variable);
+
     env["name"] = derivation_name;
 
     // paths directly from $buildInputs and $nativeBuildInputs
@@ -367,7 +370,14 @@ Result<void> add_input_to_store(
 
     try {
         const auto resolved = fs::canonical(absolute);
-        const auto stored = store->isInStore(resolved.string())
+        // A file below a store directory is not itself a store object. Import
+        // it separately so changes to other files do not change this input.
+        bool is_store_object = false;
+        if (store->isInStore(resolved.string())) {
+            const auto [root, subpath] = store->toStorePath(resolved.string());
+            is_store_object = resolved == fs::path(store->printStorePath(root));
+        }
+        const auto stored = is_store_object
             ? resolved
             : fs::path(store->printStorePath(store->addToStore(
                   nixja_store_name(absolute.filename().string(), "nixja-scan-deps"),
