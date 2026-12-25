@@ -151,8 +151,8 @@ struct TaskSpec {
     bool exec_only = false;
 };
 
-/// Render the Bash builder command for a TaskSpec.
-std::string make_task_command(const TaskSpec& spec, const std::filesystem::path& task_command);
+/// Store the task specification and return the builder command and specification path.
+std::pair<std::string, std::string> make_task_command(const TaskSpec& spec, const std::filesystem::path& task_command, const nix::ref<nix::Store>& store);
 
 /// Build a derivation and write it to the nix store. The return is the path in the store.
 Result<nix::StorePath> writeDerivation(
