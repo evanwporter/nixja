@@ -10,6 +10,9 @@ But the hope is to maintain first class support for Ninja files generated with M
 
 </div>
 
+> [!WARNING]
+> This is alpha stage software. Bugs are to be expected, and many things could change between now and a 1.0 release.
+
 <!-- ## Use Cases -->
 <!---->
 <!-- Bringing incremental builds with Nix to the cloud. -->
