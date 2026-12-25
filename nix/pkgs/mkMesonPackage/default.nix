@@ -3,6 +3,7 @@
     coreutils,
     findutils,
     which,
+    bash,
     meson,
     nix,
     ninja,
@@ -87,6 +88,8 @@ let
             passthru = {
                 target = builtins.outputOf ninjaDrv.outPath "out";
             };
+
+            NIXJA_BASH = "${bash}/bin/bash";
         }
     );
 

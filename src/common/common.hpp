@@ -152,7 +152,6 @@ struct TaskSpec {
 std::string make_task_command(const TaskSpec& spec, const std::filesystem::path& task_command);
 
 /// Build a derivation and write it to the nix store. The return is the path in the store.
-/// TODO: fold this into buildDerivation
 Result<nix::StorePath> writeDerivation(
     const nix::ref<nix::Store>& store,
     const DerivationSpec& spec);
@@ -166,10 +165,6 @@ std::string nixja_store_name(std::string_view name, std::string_view prefix);
 // Posted by waqas, modified by community. See post 'Timeline' for change history
 // Retrieved 2026-10-31, License - CC BY-SA 4.0
 std::string exec(const char* cmd);
-
-Result<std::filesystem::path> parse_which(
-    const std::string& cmd,
-    const nix::ref<nix::Store>& store);
 
 /// Outputs everything after the `--` in the command
 /// TODO: Combine more efficiently with other cmd line parsing

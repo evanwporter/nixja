@@ -36,15 +36,19 @@ std::string nixja_store_name(const std::string_view name, const std::string_view
     return prefix_with_separator + result;
 }
 
-/// TODO: think about moving this out of the header file
-Result<nix::Derivation> buildDerivation(
+Result<nix::StorePath> writeDerivation(
     const nix::ref<nix::Store>& store,
     const DerivationSpec& spec) {
 
     const std::string derivation_name = nixja_store_name(spec.name, spec.storeNamePrefix);
 
+    const char* bash_env = std::getenv("NIXJA_BASH");
+
+    if (!bash_env || !*bash_env)
+        return Err("NIXJA_BASH must be set");
+
     /// Exact absolute path of bash
-    const auto bash = TRY(parse_which("bash", store));
+    const auto bash = std::string(bash_env);
 
     // TODO: Handle propagateBuildInputs, depsBuildBuild, depsBuildTarget, etc...
     // TODO: This specifically should be moved to nixja-gen, at the top level then common should just be forwarding this along
@@ -74,8 +78,8 @@ Result<nix::Derivation> buildDerivation(
 
     // nativeBuildInputs and buildInputs with a bin/ directory. Having a bin/ directory means it
     // should be added ot the path
-    std::vector<std::string>
-        inputBins;
+    // TODO: I think mkStandardDerivation already does something like this
+    std::vector<std::string> inputBins;
     for (const auto& input : buildInputs) {
         if (!store->isInStore(input))
             return Err("Build input is outside the Nix store: {}", input);
@@ -137,7 +141,7 @@ Result<nix::Derivation> buildDerivation(
         { "name", derivation_name },
         /// TODO: other symstems
         { "system", "x86_64-linux" },
-        { "builder", (bash / "bin" / "bash").string() },
+        { "builder", bash },
         { "version", 4u },
         {
             "args",
@@ -152,14 +156,8 @@ Result<nix::Derivation> buildDerivation(
         { "outputs", outputs },
     };
 
-    return nix::derivation::parseJsonAndValidate(*store, drv);
-}
+    const auto derivation = nix::derivation::parseJsonAndValidate(*store, drv);
 
-Result<nix::StorePath> writeDerivation(
-    const nix::ref<nix::Store>& store,
-    const DerivationSpec& spec) {
-
-    const auto derivation = TRY(buildDerivation(store, spec));
     const auto store_path = store->writeDerivation(derivation);
 
     spdlog::debug("Writing derivation too /nix/store/{}", store_path.to_string());
@@ -178,30 +176,6 @@ std::string exec(const char* cmd) {
         result += buffer.data();
     }
     return result;
-}
-
-Result<fs::path> parse_which(
-    const std::string& cmd,
-    const nix::ref<nix::Store>& store) {
-    // TODO: check if path exists
-    // also just better error handling
-
-    std::string output = exec(fmt::format("which {}", cmd).c_str());
-    const auto end = output.find_last_not_of(" \t\r\n");
-    if (end == std::string::npos)
-        return Err("Could not find '{}' on PATH.", cmd);
-    output.erase(end + 1);
-
-    const auto path = fs::path(output).parent_path().parent_path();
-    try {
-        const auto store_path = store->parseStorePath(path.string());
-        if (!store->isValidPath(store_path))
-            return Err("The store path: '{}' does not lie in the Nix store.", store_path.to_string());
-    } catch (const std::exception& error) {
-        return Err("Could not parse '{}' for '{}' as a store path: {}", path.string(), cmd, error.what());
-    }
-
-    return path;
 }
 
 std::string arguments_after_separator(int argc, char* argv[]) {

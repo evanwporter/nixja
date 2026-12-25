@@ -3,6 +3,7 @@
     coreutils,
     findutils,
     which,
+    bash,
     kati,
     nix,
     ninja,
@@ -22,7 +23,10 @@
 }@args':
 let
     graph = stdenv.mkDerivation (
-        (builtins.removeAttrs args' [ "target" "katiFlags" ])
+        (removeAttrs args' [
+            "target"
+            "katiFlags"
+        ])
         // {
             name = "${name}.drv";
             out = "/nonexistent";
@@ -30,6 +34,7 @@ let
                 coreutils
                 findutils
                 which
+                bash
                 kati
                 nix
                 ninja
@@ -37,9 +42,15 @@ let
                 nixja-scan-deps
                 nixja-task
                 patchelf
-            ] ++ nativeBuildInputs;
+            ]
+            ++ nativeBuildInputs;
             requiredSystemFeatures = [ "builder-rpc-v0" ];
-            phases = [ "unpackPhase" "patchPhase" "configurePhase" "buildPhase" ];
+            phases = [
+                "unpackPhase"
+                "patchPhase"
+                "configurePhase"
+                "buildPhase"
+            ];
             configurePhase = ''
                 runHook preConfigure
                 ckati --ninja ${lib.escapeShellArgs katiFlags} ${lib.escapeShellArg target}
@@ -59,6 +70,7 @@ let
             passthru = (args'.passthru or { }) // {
                 target = builtins.outputOf graph.outPath "out";
             };
+            NIXJA_BASH = "${bash}/bin/bash";
         }
     );
 in
