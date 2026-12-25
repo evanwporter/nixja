@@ -226,6 +226,9 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             std::sort(inputSrcs.begin(), inputSrcs.end());
             inputSrcs.erase(std::unique(inputSrcs.begin(), inputSrcs.end()), inputSrcs.end());
 
+            const auto [buildPhase, task_spec_path] = make_task_command(task, task_command, store);
+            inputSrcs.push_back(fs::path(task_spec_path).filename().string());
+
             /// The name of the nix derivation output. Like `$out`. Since the derivation has multiple outputs,
             /// each one needs its own name.
             const std::string name = entry.at("nixja_output").get<std::string>();
@@ -235,7 +238,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             const auto drv = TRY(writeDerivation(store, {
                                                             .name = "compile-scan-batch-" + name.substr(0, name.size() - 4),
                                                             .storeNamePrefix = "nixja-gen",
-                                                            .buildPhase = make_task_command(task, task_command),
+                                                            .buildPhase = buildPhase,
                                                             .outputMethod = "nar",
                                                             .inputSrcs = inputSrcs,
                                                             .unsetEnv = { "src" },

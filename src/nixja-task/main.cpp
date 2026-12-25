@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <unordered_set>
@@ -273,22 +274,17 @@ Result<void> installPhonyOutputs(
 }
 
 Result<void> nixja_task(
-    const std::vector<std::string>& inputs,
+    const std::vector<StoreFile>& store_files,
     const std::vector<fs::path>& outputs,
     const fs::path& build_relative,
     const std::string& command,
     const std::string& description,
     const bool phony,
-    const bool exec_only) {
+    const bool exec_only,
+    const fs::path& specified_source_root = {}) {
 
     spdlog::debug("Build relative: {}", build_relative.string());
     spdlog::debug("Command: {}", command);
-
-    std::vector<StoreFile> store_files;
-    store_files.reserve(inputs.size());
-
-    for (const auto& input : inputs)
-        store_files.push_back(TRY(parseInput(input)));
 
     for (const auto& output : outputs)
         spdlog::debug("Expected output: {}", output.string());
@@ -307,7 +303,7 @@ Result<void> nixja_task(
     if (!nix_build_top_env)
         return Err("[nixja-task] NIX_BUILD_TOP is not set. Are you in a derivation?\n");
 
-    const fs::path source_root = TRY_EC(fs::current_path());
+    const fs::path source_root = specified_source_root.empty() ? TRY_EC(fs::current_path()) : specified_source_root;
 
     spdlog::debug("Source root: {}", source_root.string());
 
@@ -341,6 +337,40 @@ Result<void> nixja_task(
 int main(int argc, char* argv[]) {
 
     init_logging("nixja-task");
+
+    if (argc == 3 && std::string_view(argv[1]) == "--spec") {
+        try {
+            std::ifstream file(argv[2]);
+            if (!file)
+                throw std::runtime_error("Cannot open task specification");
+            nlohmann::json spec = nlohmann::json::parse(file);
+            std::vector<StoreFile> inputs;
+            for (const auto& input : spec.at("inputs")) {
+                const auto source = input.at("source_store_path").get<std::string>();
+                const auto destination = input.at("file_relative").get<std::string>();
+                // Validate the two fields separately so paths may contain colons.
+                if (source.empty() || destination.empty() || fs::path(destination).is_absolute()
+                    || !is_within(fs::path(destination), "."))
+                    throw std::runtime_error("Invalid task input");
+                inputs.push_back({ source, destination });
+            }
+            std::vector<fs::path> outputs;
+            for (const auto& output : spec.at("outputs"))
+                outputs.emplace_back(output.get<std::string>());
+            auto result = nixja_task(inputs, outputs, spec.at("build_relative").get<std::string>(),
+                spec.at("command").get<std::string>(), spec.at("description").get<std::string>(),
+                spec.at("phony").get<bool>(), spec.at("exec_only").get<bool>(),
+                spec.at("source_root").get<std::string>());
+            if (!result) {
+                std::cerr << result.error() << '\n';
+                return 1;
+            }
+            return 0;
+        } catch (const std::exception& error) {
+            std::cerr << "Invalid task specification: " << error.what() << '\n';
+            return 1;
+        }
+    }
 
     /// Combine following block with nixja-scan-deps
     std::vector<std::string> inputs, outputs;
@@ -398,8 +428,18 @@ int main(int argc, char* argv[]) {
     for (const auto& output : outputs)
         output_paths.emplace_back(output);
 
+    std::vector<StoreFile> store_files;
+    for (const auto& input : inputs) {
+        auto parsed = parseInput(input);
+        if (!parsed) {
+            std::cerr << parsed.error() << '\n';
+            return 1;
+        }
+        store_files.push_back(*parsed);
+    }
+
     const auto result = nixja_task(
-        inputs,
+        store_files,
         output_paths,
         build_relative,
         command,

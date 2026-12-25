@@ -455,10 +455,11 @@ Result<void> process_static_edge(
     const fs::path task_command = NIXJA_TASK_PATH;
     const auto [task_store_path, _] = store->toStorePath(task_command.string());
 
-    const auto buildPhase = make_task_command(task_spec, task_command);
+    const auto [buildPhase, task_spec_path] = make_task_command(task_spec, task_command, store);
 
     json inputSrcs = json::array({
         fs::path(store->printStorePath(task_store_path)).filename().string(),
+        fs::path(task_spec_path).filename().string(),
     });
     for (const auto& input : processed.store_inputs)
         inputSrcs.push_back(input);
@@ -604,10 +605,11 @@ Result<void> process_compilation_edges(
     /// Create the derivation that will run nixja-scan-deps, and generate a bunch of mini derivations.
     /// The output of this is a derivation with multiple output possibilities. By output possibility I mean
     /// "out".
+    const auto [buildPhase, task_spec_path] = make_task_command(task_spec, NIXJA_TASK_PATH, store);
     const DerivationSpec spec {
         .name = "compile-scan-batch",
         .storeNamePrefix = "nixja-gen",
-        .buildPhase = make_task_command(task_spec, NIXJA_TASK_PATH),
+        .buildPhase = buildPhase,
         .outputMethod = "text",
         .submitOutputs = true,
         .outputs = outputs,
@@ -616,6 +618,7 @@ Result<void> process_compilation_edges(
 
     auto complete_spec = spec;
     complete_spec.inputSrcs.push_back(fs::path(db_path).filename().string());
+    complete_spec.inputSrcs.push_back(fs::path(task_spec_path).filename().string());
     TRY(create_derivation(edges.front(), complete_spec, true, store, edge_map, edges));
     return { };
 }

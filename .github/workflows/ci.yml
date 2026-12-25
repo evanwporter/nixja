@@ -66,6 +66,8 @@ jobs:
                     # - test-clang
                     - test-nix
                     - test-nixja
+                    - test-noctalia
+                    - test-tmux
         steps:
             - uses: actions/checkout@v6
 
