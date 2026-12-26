@@ -370,8 +370,9 @@ Result<void> add_input_to_store(
 
     try {
         const auto resolved = fs::canonical(absolute);
-        // A file below a store directory is not itself a store object. Import
-        // it separately so changes to other files do not change this input.
+        // Check if it’s in the store. If it is then we separate the nix store path and
+        // the sub path and if the nix store path matches the sub math then it’s a top
+        // level object
         bool is_store_object = false;
         if (store->isInStore(resolved.string())) {
             const auto [root, subpath] = store->toStorePath(resolved.string());
