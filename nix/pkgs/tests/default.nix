@@ -112,6 +112,12 @@
         target = "explicit.txt";
     };
 
+    example-response-file = final.mkNinjaPackage {
+        name = "example-response-file";
+        src = self.outPath + "/tests/data/response-file";
+        target = "result.txt";
+    };
+
     example-symlink-alias = final.mkNinjaPackage {
         name = "example-symlink-alias";
         src = self.outPath + "/tests/data/symlink-alias";

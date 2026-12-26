@@ -145,6 +145,9 @@ struct TaskSpec {
     /// The ninja provided description. Printed by `nixja-task` at run time.
     std::string description;
 
+    std::string rspfile;
+    std::string rspfile_content;
+
     bool phony = false;
 
     /// Exec only runs on the assumption that something else will handle the install phase.

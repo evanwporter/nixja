@@ -150,7 +150,9 @@ Result<void> buildPhase(
     const fs::path& source_root,
     const fs::path& build_relative,
     const std::string& description,
-    const std::string& command) {
+    const std::string& command,
+    const std::string& rspfile,
+    const std::string& rspfile_content) {
     // cd into the build directory
     TRY_EC(fs::current_path(source_root / build_relative));
 
@@ -167,6 +169,23 @@ Result<void> buildPhase(
         const fs::path parent = fs::path(output).parent_path();
         if (!parent.empty())
             TRY_EC(fs::create_directories(parent));
+    }
+
+    if (!rspfile.empty()) {
+        const fs::path path(rspfile);
+        if (path.is_absolute() || !is_within((build_relative / path).lexically_normal(), "."))
+            return Err("Invalid response file path: {}", rspfile);
+        if (!path.parent_path().empty())
+            TRY_EC(fs::create_directories(path.parent_path()));
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
+        if (ec)
+            return Err("Cannot replace response file '{}': {}", rspfile, ec.message());
+        std::ofstream file(path, std::ios::binary);
+        file << rspfile_content;
+        file.close();
+        if (!file)
+            return Err("Cannot write response file: {}", rspfile);
     }
 
     // Print description and fall back on printing the command
@@ -279,6 +298,8 @@ Result<void> nixja_task(
     const fs::path& build_relative,
     const std::string& command,
     const std::string& description,
+    const std::string& rspfile,
+    const std::string& rspfile_content,
     const bool phony,
     const bool exec_only) {
 
@@ -325,7 +346,9 @@ Result<void> nixja_task(
         source_root,
         build_relative,
         description,
-        command));
+        command,
+        rspfile,
+        rspfile_content));
 
     if (exec_only)
         return { };
@@ -370,6 +393,7 @@ int main(int argc, char* argv[]) {
     std::vector<std::string>* current_list = nullptr;
 
     std::string description;
+    std::string rspfile, rspfile_content;
 
     /// The Ninja working directory relative to project_root.
     fs::path build_relative = ".";
@@ -395,6 +419,12 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
             build_relative = argv[++i];
+        } else if (arg == "--rspfile" || arg == "--rspfile-content") {
+            if (i + 1 >= argc) {
+                std::cerr << "Missing value for " << arg << '\n';
+                return 1;
+            }
+            (arg == "--rspfile" ? rspfile : rspfile_content) = argv[++i];
         } else if (arg == "-d" || arg == "--description") {
             if (i + 1 >= argc) {
                 std::cerr << "Missing value for " << arg << '\n';
@@ -426,6 +456,8 @@ int main(int argc, char* argv[]) {
         build_relative,
         command,
         description,
+        rspfile,
+        rspfile_content,
         phony,
         exec_only);
 

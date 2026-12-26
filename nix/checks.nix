@@ -74,42 +74,67 @@
                     )
                 ) examples
                 // {
-                    example-symlink-alias = pkgs.runCommand "nixja-symlink-alias-check" {
-                        built = pkgs.example-symlink-alias.target;
-                    } ''
-                        printf 'symlink alias preserved\n' > expected
-                        cmp expected "$built/result.txt"
-                        touch "$out"
-                    '';
-                    example-static-source = pkgs.runCommand "nixja-static-source-check" {
-                        built = pkgs.example-static-source.target;
-                    } ''
-                        printf 'declared\nhidden\n' > expected
-                        cmp expected "$built/full.txt"
-                        touch "$out"
-                    '';
-                    example-static-explicit-inputs = pkgs.runCommand "nixja-static-explicit-inputs-check" {
-                        built = pkgs.example-static-explicit-inputs.target;
-                    } ''
-                        printf 'declared\n' > expected
-                        cmp expected "$built/explicit.txt"
-                        touch "$out"
-                    '';
-                    test-clang = pkgs.runCommand "nixja-test-clang-check" {
-                        built = pkgs.test-clang.target;
-                    } ''
-                        "$built/build/bin/clang" --version > actual
-                        grep -F 'clang version ${pkgs.llvmPackages_22.clang-unwrapped.version}' actual
-                        touch "$out"
-                    '';
-                    test-ninja = pkgs.runCommand "nixja-test-ninja-check" {
-                        built = pkgs.test-ninja.target;
-                    } ''
-                        "$built/build/ninja" --version > actual
-                        printf '%s\n' ${lib.escapeShellArg pkgs.ninja.version} > expected
-                        cmp expected actual
-                        touch "$out"
-                    '';
+                    example-response-file =
+                        pkgs.runCommand "nixja-response-file-check"
+                            {
+                                built = pkgs.example-response-file.target;
+                            }
+                            ''
+                                printf 'Hello from\na response file!\n' > expected
+                                cmp expected "$built/result.txt"
+                                touch "$out"
+                            '';
+                    example-symlink-alias =
+                        pkgs.runCommand "nixja-symlink-alias-check"
+                            {
+                                built = pkgs.example-symlink-alias.target;
+                            }
+                            ''
+                                printf 'symlink alias preserved\n' > expected
+                                cmp expected "$built/result.txt"
+                                touch "$out"
+                            '';
+                    example-static-source =
+                        pkgs.runCommand "nixja-static-source-check"
+                            {
+                                built = pkgs.example-static-source.target;
+                            }
+                            ''
+                                printf 'declared\nhidden\n' > expected
+                                cmp expected "$built/full.txt"
+                                touch "$out"
+                            '';
+                    example-static-explicit-inputs =
+                        pkgs.runCommand "nixja-static-explicit-inputs-check"
+                            {
+                                built = pkgs.example-static-explicit-inputs.target;
+                            }
+                            ''
+                                printf 'declared\n' > expected
+                                cmp expected "$built/explicit.txt"
+                                touch "$out"
+                            '';
+                    test-clang =
+                        pkgs.runCommand "nixja-test-clang-check"
+                            {
+                                built = pkgs.test-clang.target;
+                            }
+                            ''
+                                "$built/build/bin/clang" --version > actual
+                                grep -F 'clang version ${pkgs.llvmPackages_22.clang-unwrapped.version}' actual
+                                touch "$out"
+                            '';
+                    test-ninja =
+                        pkgs.runCommand "nixja-test-ninja-check"
+                            {
+                                built = pkgs.test-ninja.target;
+                            }
+                            ''
+                                "$built/build/ninja" --version > actual
+                                printf '%s\n' ${lib.escapeShellArg pkgs.ninja.version} > expected
+                                cmp expected actual
+                                touch "$out"
+                            '';
                     # TODO: Abstract this
                     test-nixja =
                         pkgs.runCommand "nixja-self-build-check"

@@ -410,6 +410,8 @@ Result<void> process_static_edge(
         task_spec.inputs.push_back({ source_store_path, "." });
 
     task_spec.description = edge->GetBinding("description");
+    task_spec.rspfile = edge->GetBinding("rspfile");
+    task_spec.rspfile_content = edge->GetBinding("rspfile_content");
 
     /// Tracks source files (ie: files that already exist and don't need to be created by
     /// a ninja edge). These files are then added to the store and then inputSrcs. They are

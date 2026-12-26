@@ -380,3 +380,50 @@ def test_missing_dependencies(run_case, name, manifest, files):
         ["out.o" if "build out.o:" in manifest else "out"],
         {"build.ninja": manifest, **files},
     )
+
+
+def test_task_arguments_file(bin_dir, tmp_path):
+    import json
+
+    args = ["-i", "-o", "-C", ".", "--exec-only", "--", "printf '%s' 'hello world' > result"]
+    args_file = tmp_path / "arguments.json"
+    args_file.write_text(json.dumps(args))
+    env = os.environ.copy()
+    env["NIX_BUILD_TOP"] = str(tmp_path)
+    result = subprocess.run(
+        [str(bin_dir / "nixja-task" / "nixja-task"), "--args-file", str(args_file)],
+        cwd=tmp_path, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "result").read_text() == "hello world"
+
+
+def test_task_invalid_arguments_file(bin_dir, tmp_path):
+    args_file = tmp_path / "arguments.json"
+    args_file.write_text('{"invalid": true}')
+    result = subprocess.run(
+        [str(bin_dir / "nixja-task" / "nixja-task"), "--args-file", str(args_file)],
+        cwd=tmp_path, capture_output=True, text=True,
+    )
+    assert result.returncode != 0
+    assert "Invalid arguments file:" in result.stderr
+
+
+
+def test_task_response_file(bin_dir, tmp_path):
+    import json
+
+    args_file = tmp_path / "arguments.json"
+    args_file.write_text(json.dumps([
+        "-i", "-o", "-C", ".", "--exec-only", "--rspfile", "nested/link.rsp",
+        "--rspfile-content", "argument with spaces\nsecond line", "--",
+        "cat nested/link.rsp > result",
+    ]))
+    env = os.environ.copy()
+    env["NIX_BUILD_TOP"] = str(tmp_path)
+    result = subprocess.run(
+        [str(bin_dir / "nixja-task" / "nixja-task"), "--args-file", str(args_file)],
+        cwd=tmp_path, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "result").read_text() == "argument with spaces\nsecond line"
