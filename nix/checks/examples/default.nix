@@ -1,5 +1,4 @@
-{ self, pkgs, ... }:
-{
+pkgs: {
     # example-kati = pkgs.mkKatiDerivation {
     #     name = "example-kati";
     #     src = ./kati;

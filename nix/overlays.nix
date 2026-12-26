@@ -18,9 +18,7 @@
                     );
                 };
         in
-        final: prev:
-        (import ./pkgs/tests { inherit self final prev; })
-        // {
+        final: prev: {
             nix = prev.nixVersions.nix_2_36;
 
             libninja = import ./pkgs/libninja.nix {

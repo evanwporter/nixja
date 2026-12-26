@@ -1,7 +1,7 @@
-final: prev:
-final.mkMesonDerivation {
+pkgs:
+pkgs.mkMesonDerivation {
     name = "noctalia";
-    inherit (prev.noctalia)
+    inherit (pkgs.noctalia)
         src
         buildInputs
         nativeBuildInputs
