@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <unordered_set>
@@ -341,6 +342,27 @@ Result<void> nixja_task(
 int main(int argc, char* argv[]) {
 
     init_logging("nixja-task");
+
+    std::vector<std::string> file_args;
+    std::vector<char*> file_argv;
+    if (argc == 3 && std::string_view(argv[1]) == "--args-file") {
+        std::ifstream file(argv[2]);
+        if (!file) {
+            std::cerr << "Cannot open arguments file: " << argv[2] << '\n';
+            return 1;
+        }
+        try {
+            file_args = json::parse(file).get<std::vector<std::string>>();
+        } catch (const json::exception& e) {
+            std::cerr << "Invalid arguments file: " << e.what() << '\n';
+            return 1;
+        }
+        file_argv.push_back(argv[0]);
+        for (auto& arg : file_args)
+            file_argv.push_back(arg.data());
+        argc = static_cast<int>(file_argv.size());
+        argv = file_argv.data();
+    }
 
     /// Combine following block with nixja-scan-deps
     std::vector<std::string> inputs, outputs;

@@ -482,6 +482,7 @@ Result<void> process_static_edge(
         .buildPhase = buildPhase,
         .outputMethod = "nar",
         .inputSrcs = std::move(inputSrcs),
+        .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task_spec) }, { "passAsFile", "nixjaTaskArgs" } },
     };
 
     TRY(create_derivation(edge, spec, false, store, edge_map));
@@ -601,17 +602,20 @@ Result<void> process_compilation_edges(
 
     task_spec.command = fmt::format("\"{}\" -C \"{}\" \"{}\"", NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path);
 
+    const auto build_phase = make_task_command(task_spec, NIXJA_TASK_PATH);
+
     /// Create the derivation that will run nixja-scan-deps, and generate a bunch of mini derivations.
     /// The output of this is a derivation with multiple output possibilities. By output possibility I mean
     /// "out".
     const DerivationSpec spec {
         .name = "compile-scan-batch",
         .storeNamePrefix = "nixja-gen",
-        .buildPhase = make_task_command(task_spec, NIXJA_TASK_PATH),
+        .buildPhase = build_phase,
         .outputMethod = "text",
         .submitOutputs = true,
         .outputs = outputs,
         .inputSrcs = std::move(store_inputs),
+        .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task_spec) }, { "passAsFile", "nixjaTaskArgs" } },
     };
 
     auto complete_spec = spec;

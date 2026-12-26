@@ -151,8 +151,13 @@ struct TaskSpec {
     bool exec_only = false;
 };
 
-/// Render the Bash builder command for a TaskSpec.
+// TODO: I don't think we need both make_task_command and make_task_arguments
+
+/// Generate the `nixja-task` command for a TaskSpec.
 std::string make_task_command(const TaskSpec& spec, const std::filesystem::path& task_command);
+
+/// Generate the json dump file for the arguments to be passed to `nixja-task`
+std::string make_task_arguments(const TaskSpec& spec);
 
 /// Build a derivation and write it to the nix store. The return is the path in the store.
 Result<nix::StorePath> writeDerivation(
