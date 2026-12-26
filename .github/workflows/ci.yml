@@ -61,6 +61,7 @@ jobs:
                     - example-fmt-pch
                     - example-static-source
                     - example-static-explicit-inputs
+                    - example-response-file
                     # - example-phony
                     - test-ninja
                     # - test-clang
