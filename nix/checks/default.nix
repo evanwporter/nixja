@@ -59,6 +59,7 @@
             checks = {
                 example-embed = pkgs.example-embed;
                 example-hello = pkgs.example-hello;
+                noctalia = pkgs.noctalia;
             }
             // lib.mapAttrs' (
                 name: example:
@@ -158,16 +159,6 @@
                             "$built/src/nix/build/nix" --version > actual
                             printf '%s\n' ${lib.escapeShellArg "nix (Nix) ${pkgs.nix.version}"} > expected
                             cmp expected actual
-                            touch "$out"
-                        '';
-                test-noctalia =
-                    pkgs.runCommand "nixja-test-noctalia-check"
-                        {
-                            built = pkgs.test-noctalia.target;
-                        }
-                        ''
-                            "$built/build/noctalia" --version > actual
-                            grep -F ${lib.escapeShellArg pkgs.noctalia.version} actual
                             touch "$out"
                         '';
                 test-tmux =

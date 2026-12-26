@@ -19,7 +19,7 @@
                 };
         in
         final: prev:
-        (import ./pkgs/tests { inherit self final; })
+        (import ./pkgs/tests { inherit self final prev; })
         // {
             nix = prev.nixVersions.nix_2_36;
 
