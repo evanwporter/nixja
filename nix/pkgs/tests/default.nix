@@ -12,16 +12,49 @@
         target = "main";
     };
 
-    example-hello = final.mkMesonPackage {
+    example-hello = final.mkMesonDerivation {
         name = "example-hello";
         src = self.outPath + "/tests/data/hello";
-        target = "main";
+
+        expected = "Hello dynamic derivations!";
+        checkPhase = ''
+            runHook preCheck
+
+            "$out/bin/hello" > actual
+            printf '%s\n' "$expected" > expected
+            cmp expected actual
+            touch "$out"
+            echo "Test was successful"
+
+            runHook postCheck
+        '';
+        doCheck = true;
     };
 
-    example-embed = final.mkMesonPackage {
+    example-embed = final.mkMesonDerivation {
         name = "example-embed";
         src = self.outPath + "/tests/data/embed";
-        target = "main";
+
+        expected = "Hello embedded data!";
+        doCheck = true;
+
+        checkPhase = ''
+            runHook preCheck
+
+            ./main > actual
+            printf '%s\n' "$expected" > expected
+            cmp expected actual
+
+            echo "Test was successful"
+
+            runHook postCheck
+        '';
+
+        installPhase = ''
+            runHook preInstall
+            install -Dm755 main "$out/bin/main"
+            runHook postInstall
+        '';
     };
 
     example-header = final.mkMesonPackage {
