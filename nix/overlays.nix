@@ -32,6 +32,7 @@
                 patchelf = prev.patchelf;
             };
             mkMesonPackage = final.callPackage ./pkgs/mkMesonPackage { };
+            mkMesonDerivation = final.callPackage ./pkgs/mkMesonDerivation { };
             mkCMakePackage = final.callPackage ./pkgs/mkCMakePackage { };
             mkNinjaPackage = final.callPackage ./pkgs/mkNinjaPackage { };
             mkKatiDerivation = final.callPackage ./pkgs/mkKatiDerivation { };
