@@ -206,32 +206,27 @@ static std::string shell_quote(std::string_view value) {
     return result + "'";
 }
 
-std::string make_task_command(const TaskSpec& spec, const fs::path& task_command) {
-
-    std::string inputs;
+std::string make_task_arguments(const TaskSpec& spec) {
+    std::vector<std::string> args { "-i" };
     for (const auto& input : spec.inputs)
-        inputs += shell_quote(
-                      input.source_store_path.string() + ":" + input.file_relative.string())
-            + " ";
-
-    std::string outputs;
+        args.push_back(input.source_store_path.string() + ":" + input.file_relative.string());
+    args.push_back("-o");
     for (const auto& output : spec.outputs)
-        outputs += shell_quote(output.string()) + " ";
+        args.push_back(output.string());
+    args.insert(args.end(), { "-C", spec.build_relative.string() });
+    if (spec.phony)
+        args.push_back("--phony");
+    if (spec.exec_only)
+        args.push_back("--exec-only");
+    if (!spec.description.empty())
+        args.insert(args.end(), { "-d", spec.description });
+    args.insert(args.end(), { "--", spec.command });
+    return json(args).dump();
+}
 
-    return fmt::format(
-        "mkdir -p {0} && cd {0} && {1} "
-        "-i {2} -o {3} -C {4}{5}{6}{7} -- {8}",
-        shell_quote(spec.source_root.string()),
-        shell_quote(task_command.string()),
-        inputs,
-        outputs,
-        shell_quote(spec.build_relative.string()),
-        spec.phony ? " --phony" : "",
-        spec.exec_only ? " --exec-only" : "",
-        spec.description.empty()
-            ? ""
-            : fmt::format(" -d {}", shell_quote(spec.description)),
-        shell_quote(spec.command));
+std::string make_task_command(const TaskSpec& spec, const fs::path& task_command) {
+    return fmt::format("mkdir -p {0} && cd {0} && {1} --args-file \"$nixjaTaskArgsPath\"",
+        shell_quote(spec.source_root.string()), shell_quote(task_command.string()));
 }
 
 bool is_within(const fs::path& path, const fs::path& root) {

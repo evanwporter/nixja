@@ -230,15 +230,18 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
             /// each one needs its own name.
             const std::string name = entry.at("nixja_output").get<std::string>();
 
+            const auto build_phase = make_task_command(task, task_command);
+
             /// The path to our generated derivation. The generated derivation describes how to build the relevant
             /// Ninja edge.
             const auto drv = TRY(writeDerivation(store, {
                                                             .name = "compile-scan-batch-" + name.substr(0, name.size() - 4),
                                                             .storeNamePrefix = "nixja-gen",
-                                                            .buildPhase = make_task_command(task, task_command),
+                                                            .buildPhase = build_phase,
                                                             .outputMethod = "nar",
                                                             .inputSrcs = inputSrcs,
                                                             .unsetEnv = { "src" },
+                                                            .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task) }, { "passAsFile", "nixjaTaskArgs" } },
                                                         }));
 
             auto* submit = dynamic_cast<nix::SubmitStore*>(store.get());
