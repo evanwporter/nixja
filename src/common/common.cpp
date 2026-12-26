@@ -225,7 +225,8 @@ std::string make_task_arguments(const TaskSpec& spec) {
 
     if (!spec.description.empty())
         args.insert(args.end(), { "-d", spec.description });
-
+    if (!spec.rspfile.empty())
+        args.insert(args.end(), { "--rspfile", spec.rspfile, "--rspfile-content", spec.rspfile_content });
     args.insert(args.end(), { "--", spec.command });
     return json(args).dump();
 }
