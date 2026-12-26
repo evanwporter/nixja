@@ -1,6 +1,6 @@
-{ self, inputs, ... }:
-{
-    flake.overlays.internal =
+{ inputs, ... }:
+let
+    internalOverlay =
         let
             fileset = inputs.nixpkgs.lib.fileset;
             componentSrc =
@@ -66,10 +66,24 @@
             };
         };
 
+in
+{
+    flake.overlays.default =
+        final: prev:
+        let
+            internal = prev.extend internalOverlay;
+        in
+        {
+            inherit (internal)
+                nixja
+                mkMesonDerivation
+                ;
+        };
+
     perSystem = { system, ... }: {
         _module.args.pkgs = import inputs.nixpkgs {
             inherit system;
-            overlays = [ self.overlays.internal ];
+            overlays = [ internalOverlay ];
         };
     };
 }

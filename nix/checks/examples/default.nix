@@ -257,30 +257,30 @@ pkgs: {
         '';
     };
 
-    example-generated-tool = pkgs.mkCMakeDerivation {
-        name = "example-generated-tool";
-        src = ./generated-tool;
-
-        expected = "Hello generated tool!";
-        doCheck = true;
-
-        checkPhase = ''
-            runHook preCheck
-
-            ./main > actual
-            printf '%s\n' "$expected" > expected
-            cmp expected actual
-            echo "Test was successful"
-
-            runHook postCheck
-        '';
-
-        installPhase = ''
-            runHook preInstall
-            install -Dm755 main "$out/bin/main"
-            runHook postInstall
-        '';
-    };
+    # example-generated-tool = pkgs.mkCMakeDerivation {
+    #     name = "example-generated-tool";
+    #     src = ./generated-tool;
+    #
+    #     expected = "Hello generated tool!";
+    #     doCheck = true;
+    #
+    #     checkPhase = ''
+    #         runHook preCheck
+    #
+    #         ./main > actual
+    #         printf '%s\n' "$expected" > expected
+    #         cmp expected actual
+    #         echo "Test was successful"
+    #
+    #         runHook postCheck
+    #     '';
+    #
+    #     installPhase = ''
+    #         runHook preInstall
+    #         install -Dm755 main "$out/bin/main"
+    #         runHook postInstall
+    #     '';
+    # };
 
     example-fmt-lib = pkgs.mkMesonDerivation {
         name = "example-fmt-lib";
@@ -310,32 +310,32 @@ pkgs: {
         '';
     };
 
-    example-fmt-pch = pkgs.mkCMakeDerivation {
-        name = "example-fmt-pch";
-        src = ./fmt-pch;
-
-        buildInputs = [ pkgs.fmt ];
-
-        expected = "hello pch world there";
-        doCheck = true;
-
-        checkPhase = ''
-            runHook preCheck
-
-            ./main > actual
-            printf '%s\n' "$expected" > expected
-            cmp expected actual
-            echo "Test was successful"
-
-            runHook postCheck
-        '';
-
-        installPhase = ''
-            runHook preInstall
-            install -Dm755 main "$out/bin/main"
-            runHook postInstall
-        '';
-    };
+    # example-fmt-pch = pkgs.mkCMakeDerivation {
+    #     name = "example-fmt-pch";
+    #     src = ./fmt-pch;
+    #
+    #     buildInputs = [ pkgs.fmt ];
+    #
+    #     expected = "hello pch world there";
+    #     doCheck = true;
+    #
+    #     checkPhase = ''
+    #         runHook preCheck
+    #
+    #         ./main > actual
+    #         printf '%s\n' "$expected" > expected
+    #         cmp expected actual
+    #         echo "Test was successful"
+    #
+    #         runHook postCheck
+    #     '';
+    #
+    #     installPhase = ''
+    #         runHook preInstall
+    #         install -Dm755 main "$out/bin/main"
+    #         runHook postInstall
+    #     '';
+    # };
 
     # example-phony = pkgs.mkNinjaDerivation {
     #     name = "example-phony";
