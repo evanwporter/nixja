@@ -208,25 +208,30 @@ static std::string shell_quote(std::string_view value) {
 
 std::string make_task_arguments(const TaskSpec& spec) {
     std::vector<std::string> args { "-i" };
+
     for (const auto& input : spec.inputs)
         args.push_back(input.source_store_path.string() + ":" + input.file_relative.string());
     args.push_back("-o");
+
     for (const auto& output : spec.outputs)
         args.push_back(output.string());
     args.insert(args.end(), { "-C", spec.build_relative.string() });
+
     if (spec.phony)
         args.push_back("--phony");
+
     if (spec.exec_only)
         args.push_back("--exec-only");
+
     if (!spec.description.empty())
         args.insert(args.end(), { "-d", spec.description });
+
     args.insert(args.end(), { "--", spec.command });
     return json(args).dump();
 }
 
 std::string make_task_command(const TaskSpec& spec, const fs::path& task_command) {
-    return fmt::format("mkdir -p {0} && cd {0} && {1} --args-file \"$nixjaTaskArgsPath\"",
-        shell_quote(spec.source_root.string()), shell_quote(task_command.string()));
+    return fmt::format("mkdir -p {0} && cd {0} && {1} --args-file \"$nixjaTaskArgsPath\"", shell_quote(spec.source_root.string()), shell_quote(task_command.string()));
 }
 
 bool is_within(const fs::path& path, const fs::path& root) {
