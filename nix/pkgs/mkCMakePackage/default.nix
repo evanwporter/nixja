@@ -1,9 +1,11 @@
+# TODO: Combine with my others.
 {
     lib,
     coreutils,
     findutils,
     which,
     bash,
+    gnused,
     cmake,
     nix,
     ninja,
@@ -49,6 +51,7 @@ let
                 nixja-scan-deps
                 nixja-task
                 patchelf
+                gnused
             ]
             ++ nativeBuildInputs;
 

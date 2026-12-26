@@ -67,6 +67,7 @@ jobs:
                     # - test-clang
                     - test-nix
                     - test-nixja
+                    - test-noctalia
         steps:
             - uses: actions/checkout@v6
 

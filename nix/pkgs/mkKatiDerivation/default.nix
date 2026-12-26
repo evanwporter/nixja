@@ -53,6 +53,7 @@ let
             ];
             configurePhase = ''
                 runHook preConfigure
+                runHook preKati
                 ckati --ninja ${lib.escapeShellArgs katiFlags} ${lib.escapeShellArg target}
                 runHook postConfigure
             '';
