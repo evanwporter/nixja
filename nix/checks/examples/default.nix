@@ -2,7 +2,7 @@
 {
     # example-kati = pkgs.mkKatiDerivation {
     #     name = "example-kati";
-    #     src = self.outPath + "/tests/data/kati";
+    #     src = ./kati;
     #
     #     expected = "Hello from Kati!";
     #     doCheck = true;
@@ -27,7 +27,7 @@
 
     example-hello = pkgs.mkMesonDerivation {
         name = "example-hello";
-        src = self.outPath + "/tests/data/hello";
+        src = ./hello;
 
         expected = "Hello dynamic derivations!";
         doCheck = true;
@@ -52,7 +52,7 @@
 
     example-embed = pkgs.mkMesonDerivation {
         name = "example-embed";
-        src = self.outPath + "/tests/data/embed";
+        src = ./embed;
 
         expected = "Hello embedded data!";
         doCheck = true;
@@ -77,7 +77,7 @@
 
     example-header = pkgs.mkMesonDerivation {
         name = "example-header";
-        src = self.outPath + "/tests/data/header";
+        src = ./header;
 
         nativeBuildInputs = [ pkgs.pkg-config ];
         buildInputs = [ pkgs.nlohmann_json ];
@@ -105,7 +105,7 @@
 
     example-multi-source = pkgs.mkMesonDerivation {
         name = "example-multi-source";
-        src = self.outPath + "/tests/data/multi-source";
+        src = ./multi-source;
 
         expected = "Hello multi-source example!";
         doCheck = true;
@@ -130,7 +130,7 @@
 
     example-shared-lib = pkgs.mkMesonDerivation {
         name = "example-shared-lib";
-        src = self.outPath + "/tests/data/shared-lib";
+        src = ./shared-lib;
 
         expected = "Hello shared-lib example!";
         doCheck = true;
@@ -155,7 +155,7 @@
 
     example-run-script = pkgs.mkMesonDerivation {
         name = "example-run-script";
-        src = self.outPath + "/tests/data/run-script";
+        src = ./run-script;
 
         expected = "Hello run-script example!";
         doCheck = true;
@@ -180,7 +180,7 @@
 
     # example-cd-script = pkgs.mkMesonDerivation {
     #     name = "example-cd-script";
-    #     src = self.outPath + "/tests/data/cd-script";
+    #     src = ./cd-script";
     #
     #     nativeBuildInputs = [ pkgs.gnused ];
     #
@@ -207,7 +207,7 @@
 
     example-dynamic-deps = pkgs.mkMesonDerivation {
         name = "example-dynamic-deps";
-        src = self.outPath + "/tests/data/dynamic-deps";
+        src = ./dynamic-deps;
 
         nativeBuildInputs = [ pkgs.pkg-config ];
         buildInputs = [ pkgs.nlohmann_json ];
@@ -235,7 +235,7 @@
 
     example-generated-header = pkgs.mkMesonDerivation {
         name = "example-generated-header";
-        src = self.outPath + "/tests/data/generated-header";
+        src = ./generated-header;
 
         expected = "Hello generated header example!";
         doCheck = true;
@@ -260,7 +260,7 @@
 
     example-generated-tool = pkgs.mkCMakeDerivation {
         name = "example-generated-tool";
-        src = self.outPath + "/tests/data/generated-tool";
+        src = ./generated-tool;
 
         expected = "Hello generated tool!";
         doCheck = true;
@@ -285,7 +285,7 @@
 
     example-fmt-lib = pkgs.mkMesonDerivation {
         name = "example-fmt-lib";
-        src = self.outPath + "/tests/data/fmt-lib";
+        src = ./fmt-lib;
 
         nativeBuildInputs = [ pkgs.pkg-config ];
         buildInputs = [ pkgs.fmt ];
@@ -313,7 +313,7 @@
 
     example-fmt-pch = pkgs.mkCMakeDerivation {
         name = "example-fmt-pch";
-        src = self.outPath + "/tests/data/fmt-pch";
+        src = ./fmt-pch;
 
         buildInputs = [ pkgs.fmt ];
 
@@ -340,7 +340,7 @@
 
     # example-phony = pkgs.mkNinjaDerivation {
     #     name = "example-phony";
-    #     src = self.outPath + "/tests/data/phony";
+    #     src = ./phony";
     #
     #     expected = "Hello from Nixja!\n42";
     #     doCheck = true;
@@ -371,7 +371,7 @@
     #
     # example-static-source = pkgs.mkNinjaDerivation {
     #     name = "example-static-source";
-    #     src = self.outPath + "/tests/data/static-source";
+    #     src = ./static-source";
     #
     #     NIXJA_STATIC_FULL_SOURCE = 1;
     #     ninjaFlags = [ "full.txt" ];
@@ -398,7 +398,7 @@
 
     # example-static-explicit-inputs = pkgs.mkNinjaDerivation {
     #     name = "example-static-explicit-inputs";
-    #     src = self.outPath + "/tests/data/static-source";
+    #     src = ./static-source";
     #
     #     ninjaFlags = [ "explicit.txt" ];
     #
@@ -424,7 +424,7 @@
     #
     # example-response-file = pkgs.mkNinjaDerivation {
     #     name = "example-response-file";
-    #     src = self.outPath + "/tests/data/response-file";
+    #     src = ./response-file";
     #
     #     expected = "Hello from\na response file!";
     #     doCheck = true;
@@ -448,7 +448,7 @@
     #
     # example-symlink-alias = pkgs.mkNinjaDerivation {
     #     name = "example-symlink-alias";
-    #     src = self.outPath + "/tests/data/symlink-alias";
+    #     src = ./symlink-alias";
     #
     #     expected = "symlink alias preserved";
     #     doCheck = true;
