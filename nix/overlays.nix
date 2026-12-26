@@ -44,6 +44,7 @@
                 stdenv.cc
                 clang-tools
             ];
+
             corePath = final.lib.makeBinPath (final.corePackages ++ [ final.llvmPackages_22.clang ]);
 
             # Builder for a single scanned Ninja edge.
