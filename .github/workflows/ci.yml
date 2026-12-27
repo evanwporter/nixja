@@ -68,6 +68,8 @@ jobs:
                     - ninja
                     - nixja
                     - noctalia
+                    - godot
+                    - sway
         steps:
             - uses: actions/checkout@v6
 

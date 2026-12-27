@@ -177,7 +177,7 @@ pkgs: {
         '';
     };
 
-    example-cd-script = pkgs.mkMesonDerivation {
+    example-cd-script = pkgs.mkCMakeDerivation {
         name = "example-cd-script";
         src = ./cd-script;
 
