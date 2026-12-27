@@ -13,6 +13,9 @@ But the hope is to maintain first class support for Ninja files generated with M
 > [!WARNING]
 > This is alpha stage software. Bugs are to be expected, and many things could change between now and a 1.0 release.
 
+> [!NOTE]
+> Unlike `ninja`, `nixja` only works inside of a derivation.
+
 <!-- ## Use Cases -->
 <!---->
 <!-- Bringing incremental builds with Nix to the cloud. -->
@@ -32,47 +35,22 @@ experimental-features = ca-derivations dynamic-derivations
 extra-system-features = builder-rpc-v0
 ```
 
-Getting started is as simple as doing:
-
-```shell
-$ nix run github:evanwporter/nixja -- -h
-```
-
-For example to build this repo we can do
-
-```shell
-$ cmake -S . -B build -GNinja
-$ nix run github:evanwporter/nixja -- -C build nixja
-```
-
-## Command limitations
-
-In order to provide a comprehensive enviornment `nixja` parses the programs from the shell commands with the hopes of obtaining the `inputSrcs`.
-
-Not all shell commands can be parsed. For example enviornment variables won't get parsed.
-
-So if you get a program not found error then you can fix it by adding the program to the enviornment variable list `$NIXJA_SRCS`. This will get passed on too every generated derivations inputSrcs.
+To get started with using nixja to build your project, start by adding nixja as a flake input and apply its default overlay. If you unsure what an overlay is then I recommend reading [this article](https://nixcademy.com/posts/mastering-nixpkgs-overlays-techniques-and-best-practice/).
 
 ```nix
-{
-    stdenv,
-    programA,
-    programB
-}: stdenv.mkDerivation {
-    ...
-
-    NIXJA_SRCS = [
-        programA
-        programB
-    ];
-
-    ...
-}
+pkgs = import nixpkgs {
+    inherit system;
+    overlays = [ nixja.overlays.default ];
+    config = { };
+};
 ```
 
-## Importance
+The overlay exposes the following drop in replacements for `pkgs.stdenv.mkDerivation`:
 
-Well incremental compilation is something that nix lacks. In particular incremental compilation in the cloud. The hope is that this project brings it up to date with projects like Bazel and Buck2.
+* `mkMesonDerivation`
+* `mkCMakeDerivation`
+
+Then you just build your package the same way you would normally build a package with `mkDerivation`.
 
 ## Nixja vs Nix-Ninja
 
