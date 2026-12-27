@@ -310,162 +310,162 @@ pkgs: {
         '';
     };
 
-    # example-fmt-pch = pkgs.mkCMakeDerivation {
-    #     name = "example-fmt-pch";
-    #     src = ./fmt-pch;
-    #
-    #     buildInputs = [ pkgs.fmt ];
-    #
-    #     expected = "hello pch world there";
-    #     doCheck = true;
-    #
-    #     checkPhase = ''
-    #         runHook preCheck
-    #
-    #         ./main > actual
-    #         printf '%s\n' "$expected" > expected
-    #         cmp expected actual
-    #         echo "Test was successful"
-    #
-    #         runHook postCheck
-    #     '';
-    #
-    #     installPhase = ''
-    #         runHook preInstall
-    #         install -Dm755 main "$out/bin/main"
-    #         runHook postInstall
-    #     '';
-    # };
+    example-fmt-pch = pkgs.mkCMakeDerivation {
+        name = "example-fmt-pch";
+        src = ./fmt-pch;
 
-    # example-phony = pkgs.mkNinjaDerivation {
-    #     name = "example-phony";
-    #     src = ./phony";
-    #
-    #     expected = "Hello from Nixja!\n42";
-    #     doCheck = true;
-    #
-    #     checkPhase = ''
-    #         runHook preCheck
-    #
-    #         ./main > actual
-    #         printf '%s\n' "$expected" > expected
-    #         cmp expected actual
-    #
-    #         ./tests > actual-tests
-    #         printf '%s\n' 'All tests passed!' > expected-tests
-    #         cmp expected-tests actual-tests
-    #
-    #         echo "Test was successful"
-    #
-    #         runHook postCheck
-    #     '';
-    #
-    #     installPhase = ''
-    #         runHook preInstall
-    #         install -Dm755 main "$out/bin/main"
-    #         install -Dm755 tests "$out/bin/tests"
-    #         runHook postInstall
-    #     '';
-    # };
-    #
-    # example-static-source = pkgs.mkNinjaDerivation {
-    #     name = "example-static-source";
-    #     src = ./static-source";
-    #
-    #     NIXJA_STATIC_FULL_SOURCE = 1;
-    #     ninjaFlags = [ "full.txt" ];
-    #
-    #     expected = "declared\nhidden";
-    #     doCheck = true;
-    #
-    #     checkPhase = ''
-    #         runHook preCheck
-    #
-    #         printf '%s\n' "$expected" > expected
-    #         cmp expected full.txt
-    #         echo "Test was successful"
-    #
-    #         runHook postCheck
-    #     '';
-    #
-    #     installPhase = ''
-    #         runHook preInstall
-    #         install -Dm644 full.txt "$out/full.txt"
-    #         runHook postInstall
-    #     '';
-    # };
+        buildInputs = [ pkgs.fmt ];
 
-    # example-static-explicit-inputs = pkgs.mkNinjaDerivation {
-    #     name = "example-static-explicit-inputs";
-    #     src = ./static-source";
-    #
-    #     ninjaFlags = [ "explicit.txt" ];
-    #
-    #     expected = "declared";
-    #     doCheck = true;
-    #
-    #     checkPhase = ''
-    #         runHook preCheck
-    #
-    #         printf '%s\n' "$expected" > expected
-    #         cmp expected explicit.txt
-    #         echo "Test was successful"
-    #
-    #         runHook postCheck
-    #     '';
-    #
-    #     installPhase = ''
-    #         runHook preInstall
-    #         install -Dm644 explicit.txt "$out/explicit.txt"
-    #         runHook postInstall
-    #     '';
-    # };
-    #
-    # example-response-file = pkgs.mkNinjaDerivation {
-    #     name = "example-response-file";
-    #     src = ./response-file";
-    #
-    #     expected = "Hello from\na response file!";
-    #     doCheck = true;
-    #
-    #     checkPhase = ''
-    #         runHook preCheck
-    #
-    #         printf '%s\n' "$expected" > expected
-    #         cmp expected result.txt
-    #         echo "Test was successful"
-    #
-    #         runHook postCheck
-    #     '';
-    #
-    #     installPhase = ''
-    #         runHook preInstall
-    #         install -Dm644 result.txt "$out/result.txt"
-    #         runHook postInstall
-    #     '';
-    # };
-    #
-    # example-symlink-alias = pkgs.mkNinjaDerivation {
-    #     name = "example-symlink-alias";
-    #     src = ./symlink-alias";
-    #
-    #     expected = "symlink alias preserved";
-    #     doCheck = true;
-    #
-    #     checkPhase = ''
-    #         runHook preCheck
-    #
-    #         printf '%s\n' "$expected" > expected
-    #         cmp expected result.txt
-    #         echo "Test was successful"
-    #
-    #         runHook postCheck
-    #     '';
-    #
-    #     installPhase = ''
-    #         runHook preInstall
-    #         install -Dm644 result.txt "$out/result.txt"
-    #         runHook postInstall
-    #     '';
-    # };
+        expected = "hello pch world there";
+        doCheck = true;
+
+        checkPhase = ''
+            runHook preCheck
+
+            ./main > actual
+            printf '%s\n' "$expected" > expected
+            cmp expected actual
+            echo "Test was successful"
+
+            runHook postCheck
+        '';
+
+        installPhase = ''
+            runHook preInstall
+            install -Dm755 main "$out/bin/main"
+            runHook postInstall
+        '';
+    };
+
+    example-phony = pkgs.mkNinjaDerivation {
+        name = "example-phony";
+        src = ./phony;
+
+        expected = "Hello from Nixja!\n42";
+        doCheck = true;
+
+        checkPhase = ''
+            runHook preCheck
+
+            ./main > actual
+            printf '%s\n' "$expected" > expected
+            cmp expected actual
+
+            ./tests > actual-tests
+            printf '%s\n' 'All tests passed!' > expected-tests
+            cmp expected-tests actual-tests
+
+            echo "Test was successful"
+
+            runHook postCheck
+        '';
+
+        installPhase = ''
+            runHook preInstall
+            install -Dm755 main "$out/bin/main"
+            install -Dm755 tests "$out/bin/tests"
+            runHook postInstall
+        '';
+    };
+
+    example-static-source = pkgs.mkNinjaDerivation {
+        name = "example-static-source";
+        src = ./static-source;
+
+        NIXJA_STATIC_FULL_SOURCE = 1;
+        ninjaFlags = [ "full.txt" ];
+
+        expected = "declared\nhidden";
+        doCheck = true;
+
+        checkPhase = ''
+            runHook preCheck
+
+            printf '%s\n' "$expected" > expected
+            cmp expected full.txt
+            echo "Test was successful"
+
+            runHook postCheck
+        '';
+
+        installPhase = ''
+            runHook preInstall
+            install -Dm644 full.txt "$out/full.txt"
+            runHook postInstall
+        '';
+    };
+
+    example-static-explicit-inputs = pkgs.mkNinjaDerivation {
+        name = "example-static-explicit-inputs";
+        src = ./static-source;
+
+        ninjaFlags = [ "explicit.txt" ];
+
+        expected = "declared";
+        doCheck = true;
+
+        checkPhase = ''
+            runHook preCheck
+
+            printf '%s\n' "$expected" > expected
+            cmp expected explicit.txt
+            echo "Test was successful"
+
+            runHook postCheck
+        '';
+
+        installPhase = ''
+            runHook preInstall
+            install -Dm644 explicit.txt "$out/explicit.txt"
+            runHook postInstall
+        '';
+    };
+
+    example-response-file = pkgs.mkNinjaDerivation {
+        name = "example-response-file";
+        src = ./response-file;
+
+        expected = "Hello from\na response file!";
+        doCheck = true;
+
+        checkPhase = ''
+            runHook preCheck
+
+            printf '%s\n' "$expected" > expected
+            cmp expected result.txt
+            echo "Test was successful"
+
+            runHook postCheck
+        '';
+
+        installPhase = ''
+            runHook preInstall
+            install -Dm644 result.txt "$out/result.txt"
+            runHook postInstall
+        '';
+    };
+
+    example-symlink-alias = pkgs.mkNinjaDerivation {
+        name = "example-symlink-alias";
+        src = ./symlink-alias;
+
+        expected = "symlink alias preserved";
+        doCheck = true;
+
+        checkPhase = ''
+            runHook preCheck
+
+            printf '%s\n' "$expected" > expected
+            cmp expected result.txt
+            echo "Test was successful"
+
+            runHook postCheck
+        '';
+
+        installPhase = ''
+            runHook preInstall
+            install -Dm644 result.txt "$out/result.txt"
+            runHook postInstall
+        '';
+    };
 }
