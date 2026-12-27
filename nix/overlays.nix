@@ -1,6 +1,6 @@
-{ self, inputs, ... }:
-{
-    flake.overlays.internal =
+{ inputs, ... }:
+let
+    internalOverlay =
         let
             fileset = inputs.nixpkgs.lib.fileset;
             componentSrc =
@@ -18,9 +18,7 @@
                     );
                 };
         in
-        final: prev:
-        (import ./pkgs/tests { inherit self final; })
-        // {
+        final: prev: {
             nix = prev.nixVersions.nix_2_36;
 
             libninja = import ./pkgs/libninja.nix {
@@ -31,9 +29,9 @@
                 pkgs = final;
                 patchelf = prev.patchelf;
             };
-            mkMesonPackage = final.callPackage ./pkgs/mkMesonPackage { };
-            mkCMakePackage = final.callPackage ./pkgs/mkCMakePackage { };
-            mkNinjaPackage = final.callPackage ./pkgs/mkNinjaPackage { };
+            mkMesonDerivation = final.callPackage ./pkgs/mkMesonDerivation { };
+            mkCMakeDerivation = final.callPackage ./pkgs/mkCMakeDerivation { };
+            mkNinjaDerivation = final.callPackage ./pkgs/mkNinjaDerivation { };
             mkKatiDerivation = final.callPackage ./pkgs/mkKatiDerivation { };
 
             corePackages = with final; [
@@ -45,6 +43,7 @@
                 stdenv.cc
                 clang-tools
             ];
+
             corePath = final.lib.makeBinPath (final.corePackages ++ [ final.llvmPackages_22.clang ]);
 
             # Builder for a single scanned Ninja edge.
@@ -66,10 +65,24 @@
             };
         };
 
+in
+{
+    flake.overlays.default =
+        final: prev:
+        let
+            internal = prev.extend internalOverlay;
+        in
+        {
+            inherit (internal)
+                nixja
+                mkMesonDerivation
+                ;
+        };
+
     perSystem = { system, ... }: {
         _module.args.pkgs = import inputs.nixpkgs {
             inherit system;
-            overlays = [ self.overlays.internal ];
+            overlays = [ internalOverlay ];
         };
     };
 }

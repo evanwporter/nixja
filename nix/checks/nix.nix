@@ -2,8 +2,8 @@ final:
 let
     nix-cli = final.nix.nix-cli;
 in
-final.mkMesonPackage {
-    name = "test-nix";
+final.mkMesonDerivation {
+    name = "nix";
     # NIXJA_STATIC_EXPLICIT_INPUTS_ONLY = 1;
     inherit (nix-cli)
         src
@@ -12,7 +12,7 @@ final.mkMesonPackage {
         nativeBuildInputs
         mesonFlags
         ;
-    target = "nix";
+    ninjaFlags = [ "nix" ];
     preConfigure = ''
         nixjaSourceRoot="$(cd ../.. && pwd -P)"
     '';

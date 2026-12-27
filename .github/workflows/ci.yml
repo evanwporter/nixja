@@ -63,10 +63,13 @@ jobs:
                     - example-static-explicit-inputs
                     - example-response-file
                     # - example-phony
-                    - test-ninja
-                    # - test-clang
-                    - test-nix
-                    - test-nixja
+                    # - clang
+                    - nix
+                    - ninja
+                    - nixja
+                    - noctalia
+                    # - godot
+                    # - sway
         steps:
             - uses: actions/checkout@v6
 

@@ -3,7 +3,7 @@ let
     clang = final.llvmPackages_22.clang-unwrapped;
 in
 final.mkCMakePackage {
-    name = "test-clang";
+    name = "clang";
     inherit (clang)
         src
         sourceRoot
@@ -11,5 +11,4 @@ final.mkCMakePackage {
         buildInputs
         cmakeFlags
         ;
-    target = "clang";
 }
