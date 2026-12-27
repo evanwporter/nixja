@@ -177,32 +177,32 @@ pkgs: {
         '';
     };
 
-    # example-cd-script = pkgs.mkMesonDerivation {
-    #     name = "example-cd-script";
-    #     src = ./cd-script";
-    #
-    #     nativeBuildInputs = [ pkgs.gnused ];
-    #
-    #     expected = "Hello cd-script example!";
-    #     doCheck = true;
-    #
-    #     checkPhase = ''
-    #         runHook preCheck
-    #
-    #         ./main > actual
-    #         printf '%s\n' "$expected" > expected
-    #         cmp expected actual
-    #         echo "Test was successful"
-    #
-    #         runHook postCheck
-    #     '';
-    #
-    #     installPhase = ''
-    #         runHook preInstall
-    #         install -Dm755 main "$out/bin/main"
-    #         runHook postInstall
-    #     '';
-    # };
+    example-cd-script = pkgs.mkMesonDerivation {
+        name = "example-cd-script";
+        src = ./cd-script;
+
+        nativeBuildInputs = [ pkgs.gnused ];
+
+        expected = "Hello cd-script example!";
+        doCheck = true;
+
+        checkPhase = ''
+            runHook preCheck
+
+            ./main > actual
+            printf '%s\n' "$expected" > expected
+            cmp expected actual
+            echo "Test was successful"
+
+            runHook postCheck
+        '';
+
+        installPhase = ''
+            runHook preInstall
+            install -Dm755 main "$out/bin/main"
+            runHook postInstall
+        '';
+    };
 
     example-dynamic-deps = pkgs.mkMesonDerivation {
         name = "example-dynamic-deps";
