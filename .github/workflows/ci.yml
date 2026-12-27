@@ -63,11 +63,11 @@ jobs:
                     - example-static-explicit-inputs
                     - example-response-file
                     # - example-phony
-                    - test-ninja
-                    # - test-clang
-                    - test-nix
-                    - test-nixja
-                    - test-noctalia
+                    # - clang
+                    - nix
+                    - ninja
+                    - nixja
+                    - noctalia
         steps:
             - uses: actions/checkout@v6
 
