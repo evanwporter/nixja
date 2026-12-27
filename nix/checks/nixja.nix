@@ -7,5 +7,7 @@ final.mkCMakeDerivation {
         nativeBuildInputs
         buildInputs
         cmakeFlags
+        installPhase
+        postFixup
         ;
 }

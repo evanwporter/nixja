@@ -16,6 +16,6 @@ mkNinjaDerivation (
         ]
         ++ nativeBuildInputs;
 
-        cmakeGenerator = "Ninja";
+        CMAKE_GENERATOR = "Ninja";
     }
 )
