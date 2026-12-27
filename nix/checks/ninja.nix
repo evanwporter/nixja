@@ -1,5 +1,5 @@
 final:
-final.mkCMakePackage {
+final.mkCMakeDerivation {
     name = "test-ninja";
     src = final.ninja.src;
     target = "ninja";

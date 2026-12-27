@@ -1,5 +1,5 @@
 final:
-final.mkCMakePackage {
+final.mkCMakeDerivation {
     name = "test-nixja";
     NIXJA_STATIC_FULL_SOURCE = 0;
     inherit (final.nixja)
