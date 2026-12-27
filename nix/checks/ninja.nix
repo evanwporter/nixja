@@ -1,8 +1,7 @@
 final:
 final.mkCMakeDerivation {
-    name = "test-ninja";
+    name = "ninja";
     src = final.ninja.src;
-    target = "ninja";
     cmakeFlags = [ "-DBUILD_TESTING=OFF" ];
     nativeBuildInputs = [ final.gnused ];
 }

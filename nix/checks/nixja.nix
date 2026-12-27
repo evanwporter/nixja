@@ -1,6 +1,6 @@
 final:
 final.mkCMakeDerivation {
-    name = "test-nixja";
+    name = "nixja";
     NIXJA_STATIC_FULL_SOURCE = 0;
     inherit (final.nixja)
         src
@@ -8,5 +8,4 @@ final.mkCMakeDerivation {
         buildInputs
         cmakeFlags
         ;
-    target = "nixja";
 }
