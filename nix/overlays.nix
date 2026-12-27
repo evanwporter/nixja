@@ -29,11 +29,10 @@ let
                 pkgs = final;
                 patchelf = prev.patchelf;
             };
-            # mkMesonPackage = final.callPackage ./pkgs/mkMesonPackage { };
             mkMesonDerivation = final.callPackage ./pkgs/mkMesonDerivation { };
             mkCMakeDerivation = final.callPackage ./pkgs/mkCMakeDerivation { };
             mkNinjaDerivation = final.callPackage ./pkgs/mkNinjaDerivation { };
-            # mkKatiDerivation = final.callPackage ./pkgs/mkKatiDerivation { };
+            mkKatiDerivation = final.callPackage ./pkgs/mkKatiDerivation { };
 
             corePackages = with final; [
                 bash
