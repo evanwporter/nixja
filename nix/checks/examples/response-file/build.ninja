@@ -4,3 +4,5 @@ rule concatenate
   rspfile_content = $in
 
 build result.txt: concatenate first.txt second.txt
+build result@file.txt: concatenate first.txt second.txt
+default result.txt result@file.txt
