@@ -248,18 +248,37 @@ Result<void> fixupPhase(
     return { };
 }
 
-Result<void> installPhase(const std::vector<fs::path> outputs, const fs::path& build_relative) {
+Result<void> installPhase(
+    const std::vector<fs::path>& outputs,
+    const fs::path& build_relative) {
+
     const char* out_env = std::getenv("out");
     if (!out_env)
         return Err("[nixja-task] out is not set");
+
     const fs::path out = out_env;
 
-    TRY_EC(fs::create_directories(out));
+    if (auto result = fs::create_directories(out); !result)
+        return Err(
+            "Cannot create output directory '{}': {}",
+            out.string(),
+            result.error().message());
 
     for (const auto& output : outputs) {
-        const fs::path destination = out / (build_relative / output).lexically_normal();
-        TRY_EC(fs::create_directories(destination.parent_path()));
-        TRY_EC(fs::copy_file(output, destination));
+        const auto destination = out / (build_relative / output).lexically_normal();
+
+        if (auto result = fs::create_directories(destination.parent_path()); !result)
+            return Err(
+                "Cannot create directory '{}': {}",
+                destination.parent_path().string(),
+                result.error().message());
+
+        if (auto result = fs::copy_file(output, destination); !result)
+            return Err(
+                "Cannot install output '{}' to '{}': {}",
+                output.string(),
+                destination.string(),
+                result.error().message());
     }
 
     return { };
