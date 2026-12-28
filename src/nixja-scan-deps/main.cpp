@@ -42,6 +42,38 @@ struct Dependencies {
     std::unordered_set<std::string> store;
 };
 
+// Preserve existing local include directories even when no scanned file is
+// inside them. Some compilers (gcc) reject missing -I directories with -Werror.
+// TODO: Perhaps move into nixja-task?
+std::string create_include_directories(const std::string& command, const fs::path& source_root, const fs::path& build_root) {
+    llvm::BumpPtrAllocator allocator;
+    llvm::StringSaver saver(allocator);
+    llvm::SmallVector<const char*> args;
+    llvm::cl::TokenizeGNUCommandLine(command, saver, args);
+    std::string prefix;
+    for (size_t i = 0; i < args.size(); ++i) {
+        const std::string_view arg(args[i]);
+        for (const std::string_view option : { "-isystem", "-iquote", "-idirafter", "-I" }) {
+            std::string path;
+            if (arg == option && i + 1 < args.size())
+                path = args[++i];
+            else if (arg.starts_with(option) && arg.size() > option.size())
+                path = arg.substr(option.size());
+            else
+                continue;
+            const fs::path directory = build_root / path;
+            if (is_within(directory.lexically_normal(), source_root) && fs::is_directory(directory)) {
+                std::string quoted = "'";
+                for (char c : directory.string())
+                    quoted += c == '\'' ? "'\\''" : std::string(1, c);
+                prefix += "mkdir -p -- " + quoted + "' && ";
+            }
+            break;
+        }
+    }
+    return prefix;
+}
+
 /// Split the list of dependencies (provided by `clang-scan-deps`) into local
 /// and store.
 Result<Dependencies> classify_dependencies(
@@ -186,6 +218,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 .command = entry.at("command").get<std::string>(),
                 .description = entry.at("description").get<std::string>(),
             };
+            task.command = create_include_directories(task.command, source_root, build_root) + task.command;
 
             {
                 // TODO: We can flatten task_inputs
