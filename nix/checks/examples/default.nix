@@ -361,6 +361,23 @@ pkgs: {
         '';
     };
 
+    example-cmake-install = pkgs.mkCMakeDerivation {
+        name = "example-cmake-install";
+        src = ./cmake-install;
+
+        # If the install phase asks Ninja to rebuild, compilation must fail.
+        preInstall = ''
+            printf '\n#error install must not rebuild\n' >> "$nixjaSourceRoot/main.cpp"
+        '';
+
+        doInstallCheck = true;
+        installCheckPhase = ''
+            runHook preInstallCheck
+            "$out/bin/example"
+            runHook postInstallCheck
+        '';
+    };
+
     example-phony = pkgs.mkNinjaDerivation {
         name = "example-phony";
         src = ./phony;

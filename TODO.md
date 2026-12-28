@@ -131,3 +131,16 @@
 59. Wrap common fs operations like `create_directories` with better error messages
 
 60. Add a configurable option (env var) to change log level
+
+61. Consider the following:
+
+```
+rule CXX_EXECUTABLE_LINKER__example_
+  depfile = $DEP_FILE
+  deps = gcc
+  command = $PRE_LINK && /nix/store/ypgwxjpdh507y7fkc3v7vxsqgys3r794-clang-wrapper-22.1.8/bin/clang++ $FLAGS $LINK_FLAGS $in -o $TARGET_FILE $LINK_PATH $LINK_LIBRARIES && $POST_BUILD
+  description = Linking CXX executable $TARGET_FILE
+  restat = $RESTAT
+```
+
+This has a depfile, but its never used by the command. Nevertheless, our current code will still default to using the full src directory as an input
