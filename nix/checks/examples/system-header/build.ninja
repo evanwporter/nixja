@@ -1,0 +1,9 @@
+rule compile
+  command = g++ -isystem @SOURCE_ROOT@/include -c $in -o $out
+
+rule link
+  command = g++ $in -o $out
+
+build main.o: compile main.cpp
+build main: link main.o
+default main

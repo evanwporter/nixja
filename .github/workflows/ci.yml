@@ -59,6 +59,7 @@ jobs:
                     - example-generated-tool
                     - example-fmt-lib
                     - example-fmt-pch
+                    - example-system-header
                     - example-static-source
                     - example-static-explicit-inputs
                     - example-response-file
