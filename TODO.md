@@ -129,3 +129,5 @@
 58. Provide a way to handle `depfile` (when the edge isn't a compilation edge)
 
 59. Wrap common fs operations like `create_directories` with better error messages
+
+60. Add a configurable option (env var) to change log level
