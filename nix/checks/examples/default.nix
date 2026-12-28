@@ -433,6 +433,7 @@ pkgs: {
 
             printf '%s\n' "$expected" > expected
             cmp expected result.txt
+            cmp expected result@file.txt
             echo "Test was successful"
 
             runHook postCheck
@@ -440,7 +441,7 @@ pkgs: {
 
         installPhase = ''
             runHook preInstall
-            install -Dm644 result.txt "$out/result.txt"
+            install -Dm644 result@file.txt "$out/result.txt"
             runHook postInstall
         '';
     };
