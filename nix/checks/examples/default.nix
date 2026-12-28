@@ -337,6 +337,30 @@ pkgs: {
         '';
     };
 
+    example-relative-header = pkgs.mkNinjaDerivation {
+        name = "example-relative-header";
+        src = ./relative-header;
+
+        configurePhase = ''
+            runHook preConfigure
+            substituteInPlace build.ninja --replace-fail @SOURCE_ROOT@ "$PWD"
+            runHook postConfigure
+        '';
+
+        doCheck = true;
+        checkPhase = ''
+            runHook preCheck
+            ./main
+            runHook postCheck
+        '';
+
+        installPhase = ''
+            runHook preInstall
+            install -Dm755 main "$out/bin/main"
+            runHook postInstall
+        '';
+    };
+
     example-phony = pkgs.mkNinjaDerivation {
         name = "example-phony";
         src = ./phony;

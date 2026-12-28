@@ -1,0 +1,10 @@
+rule compile
+  # An absolute system include path reproduces GCC's symlink resolution.
+  command = g++ -isystem @SOURCE_ROOT@/include -c $in -o $out
+
+rule link
+  command = g++ $in -o $out
+
+build main.o: compile main.cpp
+build main: link main.o
+default main
