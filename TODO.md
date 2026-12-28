@@ -127,3 +127,5 @@
 57. Build android (via kati)
 
 58. Provide a way to handle `depfile` (when the edge isn't a compilation edge)
+
+59. Wrap common fs operations like `create_directories` with better error messages
