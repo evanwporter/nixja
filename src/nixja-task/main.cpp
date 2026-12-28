@@ -134,9 +134,10 @@ Result<void> linkPhase(
                     destination.string(),
                     store_file.source_store_path.string(),
                     error.message());
-            // GCC may resolve a symlinked header to its store path and then
-            // look for quoted includes beside that isolated store file.
-            // Keep individual inputs at their staged paths instead.
+            // Some compilers (gcc) follow the symlink to its path in the nix store. This is bad
+            // because the compiler will search for relative includes relative to the path in the
+            // store. Copying ensures that it searches for said path in the build_dir
+            // TODO: Brainstorm better ways than copying or add a config option to allow symlinking instead
             TRY_EC(fs::copy_file(store_file.source_store_path, destination));
         }
     }
