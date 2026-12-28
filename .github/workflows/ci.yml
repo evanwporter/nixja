@@ -68,8 +68,7 @@ jobs:
                     - ninja
                     - nixja
                     - noctalia
-                    # - godot
-                    # - sway
+                    - slang-server
         steps:
             - uses: actions/checkout@v6
 
