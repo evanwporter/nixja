@@ -16,9 +16,7 @@
 namespace fs = expected_fs;
 
 static std::unique_ptr<argparse::ArgumentParser> make_parser() {
-    // TODO: To replicate NINJA we should copy the cmd line format from libninja
-    // Meson checks the Ninja version before accepting NINJA=nixja.
-    auto program = std::make_unique<argparse::ArgumentParser>("nixja", "1.8.2");
+    auto program = std::make_unique<argparse::ArgumentParser>("nixja", NIXJA_VERSION);
     program->add_description("A Ninja compatible build system for Nix.");
     program->add_argument("target")
         .help("Build the specified target")
