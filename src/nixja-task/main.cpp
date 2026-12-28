@@ -134,7 +134,10 @@ Result<void> linkPhase(
                     destination.string(),
                     store_file.source_store_path.string(),
                     error.message());
-            TRY_EC(fs::create_symlink(store_file.source_store_path, destination));
+            // GCC may resolve a symlinked header to its store path and then
+            // look for quoted includes beside that isolated store file.
+            // Keep individual inputs at their staged paths instead.
+            TRY_EC(fs::copy_file(store_file.source_store_path, destination));
         }
     }
 
