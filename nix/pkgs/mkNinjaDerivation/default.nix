@@ -121,6 +121,16 @@ let
 
             # This is used so nixja can find the bash program
             NIXJA_BASH = "${bash}/bin/bash";
+
+            NIXJA_CC_TYPE =
+                if stdenv.cc.isGNU then
+                    "gcc"
+                else if stdenv.cc.isClang then
+                    "clang"
+                else
+                    "unknown";
+
+            NIXJA_CC_VERSION = stdenv.cc.version;
         }
     );
 

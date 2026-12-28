@@ -203,8 +203,11 @@ std::vector<ScanResult> clang_scan_deps(
 
     ResourceDirectoryCache ResourceDirCache;
 
+    const char* cc_type = std::getenv("NIXJA_CC_TYPE");
+    const char* cc_version = std::getenv("NIXJA_CC_VERSION");
+
     auto ArgsAdjuster =
-        [&ResourceDirCache, &options](
+        [&ResourceDirCache, &options, &cc_type, &cc_version](
             const tooling::CommandLineArguments& Args,
             StringRef FileName) {
             std::string LastO;
@@ -253,12 +256,23 @@ std::vector<ScanResult> clang_scan_deps(
             tooling::CommandLineArguments AdjustedArgs(
                 Args.begin(), FlagsEnd);
 
+            if (cc_type && cc_version && std::string_view(cc_type) == "gcc") {
+                AdjustedArgs.emplace_back(
+                    std::string("-fgnuc-version=") + cc_version);
+
+                AdjustedArgs.emplace_back("-U__clang__");
+                AdjustedArgs.emplace_back("-U__clang_major__");
+                AdjustedArgs.emplace_back("-U__clang_minor__");
+                AdjustedArgs.emplace_back("-U__clang_patchlevel__");
+                AdjustedArgs.emplace_back("-U__clang_version__");
+            }
+
             if (ClangCLMode && !LastO.empty()) {
                 AdjustedArgs.push_back("/clang:-o");
                 AdjustedArgs.push_back("/clang:" + LastO);
             }
 
-            if (!HasResourceDir && options.invoke_compiler_for_resource_dir) {
+            if (std::string_view(cc_type) != "gcc" && !HasResourceDir && options.invoke_compiler_for_resource_dir) {
 
                 StringRef ResourceDir = ResourceDirCache.findResourceDir(
                     Args, ClangCLMode);
