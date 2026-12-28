@@ -66,7 +66,12 @@ let
         // {
             name = "${name}.drv";
 
-            # builder-rpc-v0 does not provide the conventional out.
+            # Unfortunately stdenv's `genericBuild` assumes the `out` variable is set.
+            # That is generally a reasonable assumption as it is handled by nix,
+            # but it is intentionally left unset when running with `builder-rpc-v0`.
+            # For basic programs it is possible to avoid this hack by running `builtins.derivation`
+            # directly, without nixpkgs.
+            # For more complex programs, however, stdenv is necessary to run hooks, such as from `pkg-config`.
             out = "/nonexistent";
 
             nativeBuildInputs = commonNativeBuildInputs ++ [
@@ -106,12 +111,15 @@ let
                 runHook postBuild
             '';
 
+            # stdenv adds a -rpath with a self reference but self references are not
+            # allowed by text output.
             NIX_NO_SELF_RPATH = true;
 
             __contentAddressed = true;
             outputHashMode = "text";
             outputHashAlgo = "sha256";
 
+            # This is used so nixja can find the bash program
             NIXJA_BASH = "${bash}/bin/bash";
         }
     );
