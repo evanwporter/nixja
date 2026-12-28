@@ -16,16 +16,6 @@ But the hope is to maintain first class support for Ninja files generated with M
 > [!NOTE]
 > Unlike `ninja`, `nixja` only works inside of a derivation.
 
-<!-- ## Use Cases -->
-<!---->
-<!-- Bringing incremental builds with Nix to the cloud. -->
-<!---->
-<!-- This is good for CI builds where the /nix/store/ is kept between runs. -->
-<!---->
-<!-- The major downside, and why its not good for local builds is that every run we need scan every source file for dependencies. This necessary for purity. Luckily scanning is pretty fast (even for large repos). -->
-<!---->
-<!-- The hope is to maintain first class support for meson and cmake. -->
-
 ## Getting Started
 
 Nixja requires Nix 2.36 or newer. Enable the `ca-derivations` and `dynamic-derivations` experimental features in your Nix configuration:
@@ -35,7 +25,7 @@ experimental-features = ca-derivations dynamic-derivations
 extra-system-features = builder-rpc-v0
 ```
 
-To get started with using nixja to build your project, start by adding nixja as a flake input and apply its default overlay. If you unsure what an overlay is then I recommend reading [this article](https://nixcademy.com/posts/mastering-nixpkgs-overlays-techniques-and-best-practice/).
+Start by adding nixja as a flake input and apply its default overlay. If you unsure of what an overlay is, then I recommend reading [this article](https://nixcademy.com/posts/mastering-nixpkgs-overlays-techniques-and-best-practice/).
 
 ```nix
 pkgs = import nixpkgs {
@@ -80,13 +70,3 @@ Nix-Ninja was a major inspiration for this project, so I thought it'd be good to
     - Nixja is built on Ninja which does support dyndeps
         - This means Nixja will eventually be able too support modules
 
-
-
-
-<!-- # Release  -->
-<!---->
-<!-- TODO: Add tests -->
-<!---->
-<!-- ## TO THINK ABOUT -->
-<!---->
-<!-- Idk what will happen if ninja writes the output files outside of the ./ directory -->
