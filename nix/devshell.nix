@@ -48,7 +48,6 @@
                                         python3Packages.pytest
 
                                         vhs
-                                        inputs.nixja-upstream.packages.${pkgs.stdenv.hostPlatform.system}.default
 
                                         (writeShellScriptBin "nds" ''
                                             exec ${nix}/bin/nix derivation show "$@"
