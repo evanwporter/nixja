@@ -1,4 +1,0 @@
-exit: 1
-stdout:
-stderr:
-[nixja-scan-deps] [error] Compilation database must be a non-empty array

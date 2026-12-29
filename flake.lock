@@ -3,6 +3,7 @@
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": [
+          "nixja",
           "nixpkgs"
         ]
       },
@@ -17,6 +18,27 @@
       "original": {
         "owner": "hercules-ci",
         "repo": "flake-parts",
+        "type": "github"
+      }
+    },
+    "nixja": {
+      "inputs": {
+        "flake-parts": "flake-parts",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798527013,
+        "narHash": "sha256-m55ZTgO3PKZ8ItExbouimQegmUs+kX3hw9+h+QFdX8I=",
+        "owner": "evanwporter",
+        "repo": "nixja",
+        "rev": "71d3cbe6b77af8f4e08a142714af894ef725dca8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "evanwporter",
+        "repo": "nixja",
         "type": "github"
       }
     },
@@ -38,7 +60,7 @@
     },
     "root": {
       "inputs": {
-        "flake-parts": "flake-parts",
+        "nixja": "nixja",
         "nixpkgs": "nixpkgs"
       }
     }

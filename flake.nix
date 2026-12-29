@@ -1,20 +1,33 @@
 {
-    description = "Nixja C++ development environment";
+    description = "A simple incremental build demo using nixja";
 
     inputs = {
         nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-        flake-parts = {
-            url = "github:hercules-ci/flake-parts";
-            inputs.nixpkgs-lib.follows = "nixpkgs";
-        };
+        nixja.url = "github:evanwporter/nixja";
+        nixja.inputs.nixpkgs.follows = "nixpkgs";
     };
 
     outputs =
-        inputs@{ flake-parts, ... }:
-        flake-parts.lib.mkFlake { inherit inputs; } {
-            systems = [ "x86_64-linux" ];
-            imports = [ ./nix ];
-            flake = { inherit (inputs.nixpkgs) lib; };
+        { nixpkgs, nixja, ... }:
+        let
+            system = "x86_64-linux";
+            pkgs = import nixpkgs {
+                inherit system;
+                overlays = [ nixja.overlays.default ];
+            };
+        in
+        {
+            packages.${system}.default = pkgs.callPackage ./default.nix { };
+            devShells.${system}.default = pkgs.mkShell {
+                packages = [
+                    pkgs.nixja
+                    pkgs.meson
+                    pkgs.ninja
+                    pkgs.vhs
+                ];
+                shellHook = ''
+                    set -g fish_autosuggestion_enabled 0
+                '';
+            };
         };
-
 }
