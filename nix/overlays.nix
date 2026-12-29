@@ -76,6 +76,7 @@ in
             inherit (internal)
                 nixja
                 mkMesonDerivation
+                mkCMakeDerivation
                 ;
         };
 
