@@ -30,9 +30,9 @@ extra-system-features = builder-rpc-v0
 Start by adding nixja as a flake input and apply its default overlay. If you unsure of what an overlay is, then I recommend reading [this article](https://nixcademy.com/posts/mastering-nixpkgs-overlays-techniques-and-best-practice/).
 
 ```nix
-pkgs = import nixpkgs {
+pkgs = import inputs.nixpkgs {
     inherit system;
-    overlays = [ nixja.overlays.default ];
+    overlays = [ inputs.nixja.overlays.default ];
     config = { };
 };
 ```
