@@ -188,6 +188,13 @@ let
                 export out
             '';
 
+            # Using ninja to install files causes a full rebuild since the files
+            # were never build with ninja in the first place
+            dontUseNinjaInstall = true;
+
+            # Same thing for check hook
+            dontUseNinjaCheck = true;
+
             passthru = (args'.passthru or { }) // {
                 generator = graph;
             };
