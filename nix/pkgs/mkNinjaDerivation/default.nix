@@ -95,10 +95,16 @@ let
             buildPhase = ''
                 runHook preBuild
 
+                # Corresponds to `source_root`
                 nixjaSourceRoot="''${nixjaSourceRoot:-$PWD}"
+
+                # Corresponds to `build_dir`
                 nixjaBuildDir="$PWD"
 
+                # Records where to restore the source tree under NIX_BUILD_TOP
                 realpath --relative-to="$NIX_BUILD_TOP" "$nixjaSourceRoot" > "$nixjaBuildDir/.nixja-source-dir"
+
+                # Records build directory relative to the source root
                 realpath --relative-to="$nixjaSourceRoot" "$nixjaBuildDir" > "$nixjaBuildDir/.nixja-build-dir"
 
                 cd "$nixjaSourceRoot"
@@ -133,7 +139,11 @@ let
         }
     );
 
-    artifacts = builtins.outputOf graph.outPath "out";
+    # The entire source directory as outputted by ninja. Includes:
+    #  * Source files
+    #  * Build artifacts
+    #  * Configuration files
+    built_source = builtins.outputOf graph.outPath "out";
 
     # Conventional package derivation.
     package = stdenv.mkDerivation (
@@ -143,7 +153,7 @@ let
 
             nativeBuildInputs = commonNativeBuildInputs;
 
-            nixjaArtifacts = artifacts;
+            nixjaSource = built_source;
 
             phases = [
                 "nixjaRestorePhase"
@@ -153,20 +163,20 @@ let
                 "installCheckPhase"
             ];
 
-            # Phase where the source directory output by graph is copied to be under NIX_BUILD_TOP
-            # The source directory contains everything including the configured files and all build artifacts
+            # Phase where the `nixjaSource` is copied to be under NIX_BUILD_TOP
             nixjaRestorePhase = ''
-                nixjaMetadataDir="$(dirname "$(find "$nixjaArtifacts" -name .nixja-source-dir -print -quit)")"
+                nixjaMetadataDir="$(dirname "$(find "$nixjaSource" -name .nixja-source-dir -print -quit)")"
                 nixjaSourceRoot="$NIX_BUILD_TOP/$(cat "$nixjaMetadataDir/.nixja-source-dir")"
                 nixjaBuildRelative="$(cat "$nixjaMetadataDir/.nixja-build-dir")"
                 mkdir -p "$nixjaSourceRoot"
-                cp -a --no-preserve=ownership "$nixjaArtifacts/." "$nixjaSourceRoot/"
+                cp -a --no-preserve=ownership "$nixjaSource/." "$nixjaSourceRoot/"
                 chmod -R u+w "$nixjaSourceRoot"
                 cd "$nixjaSourceRoot/$nixjaBuildRelative"
             '';
 
             # Install Phase consists of running the standard install command (ie: cmake --install .)
-            # This installs it under nixja-install-dir as set in `graph`. Then we copy the the nixja-install-dir to out
+            # This installs it under `/build/nixja-install-dir`. Then we copy the the nixja-install-dir
+            # to out
             # TODO: Can we symlink $out to nixja-install-dir?
             installPhase = ''
                 nixjaFinalOut="$out"
