@@ -633,6 +633,7 @@ Result<std::vector<const Edge*>> topo_process(
     const std::vector<const Node*>& targets,
     const State& state,
     const BuildContext& ctx,
+    const std::string& source_store_path,
     std::vector<Derivation>& edge_map) {
     const auto& store = ctx.store;
     const auto& source_root = ctx.source_root;
@@ -703,16 +704,6 @@ Result<std::vector<const Edge*>> topo_process(
         if (indegree[edge->id_] == 0)
             // Every single edge here has no dependency edges.
             queue.push(edge);
-
-    /// TODO: Move this out of this function
-
-    const auto stored = store->addToStore(
-        nixja_store_name(source_root.filename().string(), "nixja-gen"),
-        nix::makeFSSourceAccessor(source_root),
-        nix::ContentAddressMethod::Raw::NixArchive,
-        nix::HashAlgorithm::SHA256);
-
-    const std::string source_store_path = store->printStorePath(stored);
 
     const auto mark_processed = [&](const Edge* edge) {
         for (const auto neighbor : consumers[edge->id_]) {
@@ -884,15 +875,30 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
 
     TRY_EC(fs::current_path(source_root));
 
+    const auto stored = store->addToStore(
+        nixja_store_name(source_root.filename().string(), "nixja-gen"),
+        nix::makeFSSourceAccessor(source_root),
+        nix::ContentAddressMethod::Raw::NixArchive,
+        nix::HashAlgorithm::SHA256);
+
+    const std::string source_store_path = store->printStorePath(stored);
+
     std::vector<Derivation> edge_map(state.edges_.size());
+
     const auto processed_edges = TRY(topo_process(
         targets,
         state,
         ctx,
+        source_store_path,
         edge_map));
 
     json finalInputDrvs = json::object();
-    std::string install = "mkdir -p \"$out\"\n";
+
+    std::string install = fmt::format(
+        "mkdir -p \"$out\"\n"
+        "cp -a \"{}/.\" \"$out/\"\n"
+        "chmod -R u+w \"$out\"\n",
+        source_store_path);
 
     for (const Edge* edge : processed_edges) {
 
@@ -944,7 +950,9 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
                                                           .buildPhase = "",
                                                           .installPhase = install,
                                                           .outputMethod = "nar",
-                                                          .inputSrcs = json::array(),
+                                                          .inputSrcs = {
+                                                              std::string(stored.to_string()),
+                                                          },
                                                           .inputDrvs = finalInputDrvs,
                                                       }));
 
