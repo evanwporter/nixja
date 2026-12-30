@@ -174,7 +174,7 @@ let
                 cd "$nixjaSourceRoot/$nixjaBuildRelative"
             '';
 
-            # Install Phase consists of running the standard install command (ie: cmake --install .)
+            # Install phase consists of running the standard install command (ie: cmake --install .)
             # This installs it under `/build/nixja-install-dir`. Then we copy the the nixja-install-dir
             # to out
             # TODO: Can we symlink $out to nixja-install-dir?
