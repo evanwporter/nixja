@@ -98,8 +98,8 @@ let
                 nixjaSourceRoot="''${nixjaSourceRoot:-$PWD}"
                 nixjaBuildDir="$PWD"
 
-                realpath --relative-to="$NIX_BUILD_TOP" "$nixjaSourceRoot" > "$nixjaSourceRoot/.nixja-source-dir"
-                realpath --relative-to="$nixjaSourceRoot" "$nixjaBuildDir" > "$nixjaSourceRoot/.nixja-build-dir"
+                realpath --relative-to="$NIX_BUILD_TOP" "$nixjaSourceRoot" > "$nixjaBuildDir/.nixja-source-dir"
+                realpath --relative-to="$nixjaSourceRoot" "$nixjaBuildDir" > "$nixjaBuildDir/.nixja-build-dir"
 
                 cd "$nixjaSourceRoot"
 
@@ -156,11 +156,13 @@ let
             # Phase where the source directory output by graph is copied to be under NIX_BUILD_TOP
             # The source directory contains everything including the configured files and all build artifacts
             nixjaRestorePhase = ''
-                nixjaSourceRoot="$NIX_BUILD_TOP/$(cat "$nixjaArtifacts/.nixja-source-dir")"
+                nixjaMetadataDir="$(dirname "$(find "$nixjaArtifacts" -name .nixja-source-dir -print -quit)")"
+                nixjaSourceRoot="$NIX_BUILD_TOP/$(cat "$nixjaMetadataDir/.nixja-source-dir")"
+                nixjaBuildRelative="$(cat "$nixjaMetadataDir/.nixja-build-dir")"
                 mkdir -p "$nixjaSourceRoot"
                 cp -a --no-preserve=ownership "$nixjaArtifacts/." "$nixjaSourceRoot/"
                 chmod -R u+w "$nixjaSourceRoot"
-                cd "$nixjaSourceRoot/$(cat "$nixjaSourceRoot/.nixja-build-dir")"
+                cd "$nixjaSourceRoot/$nixjaBuildRelative"
             '';
 
             # Install Phase consists of running the standard install command (ie: cmake --install .)
