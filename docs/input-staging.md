@@ -1,7 +1,5 @@
 # Input staging and links
 
-> This is 100% human written
-
 By staging I mean taking a file located under the nix store, and symlinking it too a location under `$NIX_BUILD_TOP`.
 
 Nixja, nixja-scan-deps, nixja-task all are called from the same absolute directory.
@@ -16,10 +14,12 @@ The rules for doing so are:
 
     `/nix/store/.../src` -> `$NIX_BUILD_TOP/src/`
 
-* Files get symlinked
+* Files get copied too (TODO: symlink them)[^1]
 
     `/nix/store/...src_main.cpp` -> `$NIX_BUILD_TOP/src/main.cpp`
 
 Doing it this way ensures that each directory is still writable.
 
 `nixja-task` is provided with the store path to the file and the relative path.
+
+[^1]: Originally files were symlinked however some compilers follow the symlink to its base path (in this case inside the nix store). This causes a breakage when a relative file is included, and the compiler looks for the relative include in the nix store and it doesn't find it.
