@@ -72,7 +72,7 @@ let
             # For basic programs it is possible to avoid this hack by running `builtins.derivation`
             # directly, without nixpkgs.
             # For more complex programs, however, stdenv is necessary to run hooks, such as from `pkg-config`.
-            out = "/nonexistent";
+            out = "/build/nixja-install-dir";
 
             nativeBuildInputs = commonNativeBuildInputs ++ [
                 nix
@@ -101,6 +101,9 @@ let
 
                 nixjaSourceRoot="''${nixjaSourceRoot:-$PWD}"
                 nixjaBuildDir="$PWD"
+
+                realpath --relative-to="$NIX_BUILD_TOP" "$nixjaSourceRoot" > "$nixjaSourceRoot/.nixja-source-dir"
+                realpath --relative-to="$nixjaSourceRoot" "$nixjaBuildDir" > "$nixjaSourceRoot/.nixja-build-dir"
 
                 cd "$nixjaSourceRoot"
 
@@ -140,25 +143,41 @@ let
     package = stdenv.mkDerivation (
         args'
         // {
-            inherit name preConfigure;
+            inherit name;
 
             nativeBuildInputs = commonNativeBuildInputs;
 
             nixjaArtifacts = artifacts;
 
-            # Restore the artifacts produced by the dynamic graph.
-            buildPhase = ''
-                runHook preBuild
+            phases = [
+                "nixjaRestorePhase"
+                "checkPhase"
+                "installPhase"
+                "fixupPhase"
+                "installCheckPhase"
+            ];
 
-                nixjaSourceRoot="''${nixjaSourceRoot:-$PWD}"
-
-                cp -a --no-preserve=ownership \
-                    "$nixjaArtifacts/." \
-                    "$nixjaSourceRoot/"
-
+            # Phase where the source directory output by graph is copied to be under NIX_BUILD_TOP
+            # The source directory contains everything including the configured files and all build artifacts
+            nixjaRestorePhase = ''
+                nixjaSourceRoot="$NIX_BUILD_TOP/$(cat "$nixjaArtifacts/.nixja-source-dir")"
+                mkdir -p "$nixjaSourceRoot"
+                cp -a --no-preserve=ownership "$nixjaArtifacts/." "$nixjaSourceRoot/"
                 chmod -R u+w "$nixjaSourceRoot"
+                cd "$nixjaSourceRoot/$(cat "$nixjaSourceRoot/.nixja-build-dir")"
+            '';
 
-                runHook postBuild
+            # Install Phase consists of running the standard install command (ie: cmake --install .)
+            # This installs it under nixja-install-dir as set in `graph`. Then we copy the the nixja-install-dir to out
+            # TODO: Can we symlink $out to nixja-install-dir?
+            installPhase = ''
+                nixjaFinalOut="$out"
+                out="$NIX_BUILD_TOP/nixja-install-dir"
+                export out
+                ${args'.installPhase or "installPhase"}
+                cp -a "$out" "$nixjaFinalOut"
+                out="$nixjaFinalOut"
+                export out
             '';
 
             passthru = (args'.passthru or { }) // {
