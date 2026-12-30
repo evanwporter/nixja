@@ -896,7 +896,7 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
 
     std::string install = fmt::format(
         "mkdir -p \"$out\"\n"
-        "cp -a \"{}/.\" \"$out/\"\n"
+        "cp -a --no-preserve=ownership \"{}/.\" \"$out/\"\n"
         "chmod -R u+w \"$out\"\n",
         source_store_path);
 
@@ -931,7 +931,8 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
             };
 
         install += fmt::format(
-            "cp -a --remove-destination \"{}/.\" \"$out/\"\n"
+            "cp -a --no-preserve=ownership --remove-destination "
+            "\"{}/.\" \"$out/\"\n"
             "chmod -R u+w \"$out\"\n",
             derivation.output_path);
     }
