@@ -484,7 +484,8 @@ Result<void> process_static_edge(
         .buildPhase = buildPhase,
         .outputMethod = "nar",
         .inputSrcs = std::move(inputSrcs),
-        .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task_spec) }, { "passAsFile", "nixjaTaskArgs" } },
+        .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task_spec) },
+                      { "passAsFile", "nixjaTaskArgs" } },
     };
 
     TRY(create_derivation(edge, spec, false, store, edge_map));
@@ -597,12 +598,20 @@ Result<void> process_compilation_edges(
     // Add the database to the nix store
     const std::string data = database.dump();
     nix::StringSource source(data);
-    const auto db = store->addToStoreFromDump(source, "nixja-compile-commands.json", nix::FileSerialisationMethod::Flat, nix::ContentAddressMethod::Raw::Flat);
+    const auto db = store->addToStoreFromDump(
+        source,
+        "nixja-compile-commands.json",
+        nix::FileSerialisationMethod::Flat,
+        nix::ContentAddressMethod::Raw::Flat);
     const std::string db_path = store->printStorePath(db);
 
     spdlog::debug("Creating compilation database at {}", db_path);
 
-    task_spec.command = fmt::format("\"{}\" -C \"{}\" \"{}\"", NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path);
+    task_spec.command = fmt::format(
+        "\"{}\" -C \"{}\" \"{}\"",
+        NIXJA_SCAN_DEPS_PATH,
+        build_relative.string(),
+        db_path);
 
     const auto build_phase = make_task_command(task_spec, NIXJA_TASK_PATH);
 
@@ -629,10 +638,11 @@ Result<void> process_compilation_edges(
 /// Kahns Algorithm
 /// See LC Course Scheduling
 /// TODO: only process target closure
-Result<void> topo_process(
+Result<std::vector<const Edge*>> topo_process(
     const std::vector<const Node*>& targets,
     const State& state,
     const BuildContext& ctx,
+    const std::string& source_store_path,
     std::vector<Derivation>& edge_map) {
     const auto& store = ctx.store;
     const auto& source_root = ctx.source_root;
@@ -704,16 +714,6 @@ Result<void> topo_process(
             // Every single edge here has no dependency edges.
             queue.push(edge);
 
-    /// TODO: Move this out of this function
-
-    const auto stored = store->addToStore(
-        nixja_store_name(source_root.filename().string(), "nixja-gen"),
-        nix::makeFSSourceAccessor(source_root),
-        nix::ContentAddressMethod::Raw::NixArchive,
-        nix::HashAlgorithm::SHA256);
-
-    const std::string source_store_path = store->printStorePath(stored);
-
     const auto mark_processed = [&](const Edge* edge) {
         for (const auto neighbor : consumers[edge->id_]) {
             if (--indegree[neighbor->id_] == 0)
@@ -741,6 +741,10 @@ Result<void> topo_process(
     clang::DiagnosticOptions diagnostic_options;
     auto diagnostics = clang::CompilerInstance::createDiagnostics(*llvm::vfs::getRealFileSystem(), diagnostic_options);
     size_t processed = 0;
+
+    std::vector<const Edge*> processed_edges;
+    processed_edges.reserve(closure.size());
+
     while (!queue.empty()) {
         std::vector<const Edge*> compilation_edges;
 
@@ -805,7 +809,9 @@ Result<void> topo_process(
                 source_store_path,
                 edge_map));
 
-            ++processed;
+            processed_edges.push_back(edge);
+
+            processed++;
             mark_processed(edge);
         }
 
@@ -822,14 +828,16 @@ Result<void> topo_process(
         processed += compilation_edges.size();
 
         // Release consumers only after the entire batch is processed.
-        for (const auto edge : compilation_edges)
+        for (const auto edge : compilation_edges) {
+            processed_edges.push_back(edge);
             mark_processed(edge);
+        }
     }
 
     if (processed != closure.size())
         return Err("Could not process all Ninja edges: dependency cycle or unsupported graph");
 
-    return { };
+    return processed_edges;
 }
 
 Result<std::string> nixja_gen(const BuildContext& ctx) {
@@ -876,51 +884,69 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
 
     TRY_EC(fs::current_path(source_root));
 
+    const auto stored = store->addToStore(
+        nixja_store_name(source_root.filename().string(), "nixja-gen"),
+        nix::makeFSSourceAccessor(source_root),
+        nix::ContentAddressMethod::Raw::NixArchive,
+        nix::HashAlgorithm::SHA256);
+
+    const std::string source_store_path = store->printStorePath(stored);
+
     std::vector<Derivation> edge_map(state.edges_.size());
-    TRY(topo_process(
+
+    const auto processed_edges = TRY(topo_process(
         targets,
         state,
         ctx,
+        source_store_path,
         edge_map));
 
     json finalInputDrvs = json::object();
-    std::string install = "mkdir -p \"$out\"\n";
 
-    for (const Node* node : targets) {
-        // TODO: Do I Need to check that node is not null?
+    std::string install = fmt::format(
+        "mkdir -p \"$out\"\n"
+        "cp -a --no-preserve=ownership \"{}/.\" \"$out/\"\n"
+        "chmod -R u+w \"$out\"\n",
+        source_store_path);
 
-        const std::string target = node->path();
+    for (const Edge* edge : processed_edges) {
 
-        const Edge* target_edge = node->in_edge();
+        // TODO: Do I Need to check that edge is not null?
 
-        if (target_edge == nullptr) {
-            // The target is a source file or has no producing build edge.
-            // TODO: Error
-            return Err("");
-        }
+        if (edge->is_phony())
+            continue;
 
-        const Derivation& target_derivation = edge_map[target_edge->id_];
-        if (target_derivation.derivation_store_path.empty())
-            return Err("No derivation generated for target '{}'", target);
+        const Derivation& derivation = edge_map[edge->id_];
+
+        if (derivation.derivation_store_path.empty())
+            return Err("No derivation generated for edge {}", edge->id_);
 
         // For a dynamic target, `target_derivation.derivation_store_path` is a *.drv.drv.
         // We need to unwrap it to obtain the .drv which we then return
         // and pass to nix-build to turn that .drv into a output
 
         /// This derivation depends on a *.drv.drv file
-        auto& input = finalInputDrvs[target_derivation.derivation_path];
+        auto& input = finalInputDrvs[derivation.derivation_path];
+
         if (input.is_null())
-            input = { { "dynamicOutputs", json::object() }, { "outputs", json::array() } };
+            input = { { "dynamicOutputs", { } },
+                      { "outputs", { } } };
 
-        if (std::find(input["outputs"].begin(), input["outputs"].end(), target_derivation.output_name) == input["outputs"].end())
-            input["outputs"].push_back(target_derivation.output_name);
+        /// TODO: Why is it using find here
+        if (std::find(input["outputs"].begin(), input["outputs"].end(), derivation.output_name) == input["outputs"].end())
+            input["outputs"].push_back(derivation.output_name);
 
-        if (target_derivation.generates_drv)
-            input["dynamicOutputs"][target_derivation.output_name] = {
-                { "dynamicOutputs", json::object() }, { "outputs", json::array({ "out" }) }
+        if (derivation.generates_drv)
+            input["dynamicOutputs"][derivation.output_name] = {
+                { "dynamicOutputs", json::object() },
+                { "outputs", json::array({ "out" }) }
             };
 
-        install += fmt::format("cp -r \"{}/.\" \"$out/\"\nchmod -R u+w \"$out\"\n", target_derivation.output_path);
+        install += fmt::format(
+            "cp -a --no-preserve=ownership --remove-destination "
+            "\"{}/.\" \"$out/\"\n"
+            "chmod -R u+w \"$out\"\n",
+            derivation.output_path);
     }
 
     // A builder RPC output must have the enclosing derivation's output name.
@@ -937,7 +963,9 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
                                                           .buildPhase = "",
                                                           .installPhase = install,
                                                           .outputMethod = "nar",
-                                                          .inputSrcs = json::array(),
+                                                          .inputSrcs = {
+                                                              std::string(stored.to_string()),
+                                                          },
                                                           .inputDrvs = finalInputDrvs,
                                                       }));
 

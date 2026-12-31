@@ -66,19 +66,16 @@ let
         // {
             name = "${name}.drv";
 
-            # Unfortunately stdenv's `genericBuild` assumes the `out` variable is set.
-            # That is generally a reasonable assumption as it is handled by nix,
-            # but it is intentionally left unset when running with `builder-rpc-v0`.
-            # For basic programs it is possible to avoid this hack by running `builtins.derivation`
-            # directly, without nixpkgs.
-            # For more complex programs, however, stdenv is necessary to run hooks, such as from `pkg-config`.
-            out = "/nonexistent";
+            # This is our custom install location. Meson or CMake will be configured to use
+            # this as the install directory
+            out = "/build/nixja-install-dir";
 
             nativeBuildInputs = commonNativeBuildInputs ++ [
                 nix
                 nixja
                 nixja-scan-deps
                 nixja-task
+                # TODO: Is patchelf needed here?
                 patchelf
             ];
 
@@ -99,8 +96,17 @@ let
             buildPhase = ''
                 runHook preBuild
 
+                # Corresponds to `source_root`
                 nixjaSourceRoot="''${nixjaSourceRoot:-$PWD}"
+
+                # Corresponds to `build_dir`
                 nixjaBuildDir="$PWD"
+
+                # Records where to restore the source tree under NIX_BUILD_TOP
+                realpath --relative-to="$NIX_BUILD_TOP" "$nixjaSourceRoot" > "$nixjaBuildDir/.nixja-source-dir"
+
+                # Records build directory relative to the source root
+                realpath --relative-to="$nixjaSourceRoot" "$nixjaBuildDir" > "$nixjaBuildDir/.nixja-build-dir"
 
                 cd "$nixjaSourceRoot"
 
@@ -122,6 +128,7 @@ let
             # This is used so nixja can find the bash program
             NIXJA_BASH = "${bash}/bin/bash";
 
+            # This is used by nixja-scan-deps to set the relevant compiler build flags
             NIXJA_CC_TYPE =
                 if stdenv.cc.isGNU then
                     "gcc"
@@ -134,31 +141,53 @@ let
         }
     );
 
-    artifacts = builtins.outputOf graph.outPath "out";
+    # The entire source directory as outputted by ninja. Includes:
+    #  * Source files
+    #  * Build artifacts
+    #  * Configuration files
+    builtSource = builtins.outputOf graph.outPath "out";
 
     # Conventional package derivation.
     package = stdenv.mkDerivation (
         args'
         // {
-            inherit name preConfigure;
+            inherit name;
 
             nativeBuildInputs = commonNativeBuildInputs;
 
-            nixjaArtifacts = artifacts;
+            nixjaSource = builtSource;
 
-            # Restore the artifacts produced by the dynamic graph.
-            buildPhase = ''
-                runHook preBuild
+            phases = [
+                "nixjaRestorePhase"
+                "checkPhase"
+                "installPhase"
+                "fixupPhase"
+                "installCheckPhase"
+            ];
 
-                nixjaSourceRoot="''${nixjaSourceRoot:-$PWD}"
-
-                cp -a --no-preserve=ownership \
-                    "$nixjaArtifacts/." \
-                    "$nixjaSourceRoot/"
-
+            # Phase where the `nixjaSource` is copied to under NIX_BUILD_TOP
+            nixjaRestorePhase = ''
+                nixjaMetadataDir="$(dirname "$(find "$nixjaSource" -name .nixja-source-dir -print -quit)")"
+                nixjaSourceRoot="$NIX_BUILD_TOP/$(cat "$nixjaMetadataDir/.nixja-source-dir")"
+                nixjaBuildRelative="$(cat "$nixjaMetadataDir/.nixja-build-dir")"
+                mkdir -p "$nixjaSourceRoot"
+                cp -a --no-preserve=ownership "$nixjaSource/." "$nixjaSourceRoot/"
                 chmod -R u+w "$nixjaSourceRoot"
+                cd "$nixjaSourceRoot/$nixjaBuildRelative"
+            '';
 
-                runHook postBuild
+            # Install phase consists of running the standard install command (ie: cmake --install .)
+            # This installs it under `/build/nixja-install-dir`. Then we copy the the nixja-install-dir
+            # to out
+            # TODO: Can we symlink $out to nixja-install-dir?
+            installPhase = ''
+                nixjaFinalOut="$out"
+                out="$NIX_BUILD_TOP/nixja-install-dir"
+                export out
+                ${args'.installPhase or "installPhase"}
+                cp -a "$out" "$nixjaFinalOut"
+                out="$nixjaFinalOut"
+                export out
             '';
 
             passthru = (args'.passthru or { }) // {
