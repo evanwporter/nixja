@@ -49,6 +49,23 @@ pkgs: {
         '';
     };
 
+    example-meson-install = pkgs.mkMesonDerivation {
+        name = "example-meson-install";
+        src = ./meson-install;
+
+        # Installation must use the built executable without rebuilding it.
+        preInstall = ''
+            printf '\n#error install must not rebuild\n' >> "$nixjaSourceRoot/main.c"
+        '';
+
+        doInstallCheck = true;
+        installCheckPhase = ''
+            runHook preInstallCheck
+            "$out/bin/example"
+            runHook postInstallCheck
+        '';
+    };
+
     example-embed = pkgs.mkMesonDerivation {
         name = "example-embed";
         src = ./embed;
