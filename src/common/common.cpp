@@ -119,6 +119,7 @@ Result<nix::StorePath> writeDerivation(
 
     env["buildPhase"] = spec.buildPhase;
     env["installPhase"] = spec.installPhase;
+    env["passAsFile"] = "installPhase " + (spec.extraEnv.is_object() ? spec.extraEnv.value("passAsFile", std::string{}) : std::string{});
     env["outputs"] = fmt::format("{}", fmt::join(spec.outputs, " "));
     if (spec.submitOutputs)
         env["requiredSystemFeatures"] = "builder-rpc-v0";
@@ -149,7 +150,7 @@ Result<nix::StorePath> writeDerivation(
         {
             "args",
             // TODO: Only append the phase var if its not empty
-            json::array({ "-e", "-c", "eval \"$buildPhase\"; eval \"$installPhase\"" }),
+            json::array({ "-e", "-c", "eval \"$buildPhase\"; . \"$installPhasePath\"" }),
         },
         { "env", env },
         { "inputs", {
