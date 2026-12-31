@@ -1,7 +1,8 @@
 { ... }:
 {
     perSystem =
-        { pkgs, ... }:
+        { pkgs, ... }: {
+        checks =
         pkgs.lib.mapAttrs'
             # function to apply to each (key, value) pair in the attrset
             (
@@ -17,4 +18,5 @@
                     (builtins.readDir ./programs)
             )
         // import ./examples pkgs;
+    };
 }
