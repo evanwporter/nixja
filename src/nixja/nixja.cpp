@@ -372,6 +372,7 @@ Result<void> process_static_edge(
     const Edge* edge,
     const BuildContext& ctx,
     const std::string& source_store_path,
+    const std::vector<std::filesystem::path>& build_directories,
     std::vector<Derivation>& edge_map) {
 
     // TODO: Inline the following:
@@ -393,6 +394,8 @@ Result<void> process_static_edge(
 
     TaskSpec task_spec;
     task_spec.phony = edge->is_phony();
+    if (!task_spec.phony)
+        task_spec.directories = build_directories;
 
     const char* env = std::getenv("NIXJA_STATIC_FULL_SOURCE");
 
@@ -637,6 +640,16 @@ Result<std::vector<const Edge*>> topo_process(
     std::vector<Derivation>& edge_map) {
     const auto& store = ctx.store;
     const auto& source_root = ctx.source_root;
+    std::vector<std::filesystem::path> build_directories;
+    std::error_code directory_error;
+    for (std::filesystem::recursive_directory_iterator it(ctx.build_root, directory_error), end;
+         it != end && !directory_error; it.increment(directory_error)) {
+        if (it->is_directory(directory_error) && !it->is_symlink(directory_error))
+            build_directories.push_back(it->path().lexically_relative(source_root));
+    }
+    if (directory_error)
+        return Err("Cannot enumerate build directories: {}", directory_error.message());
+    std::sort(build_directories.begin(), build_directories.end());
     /// The number of unprocessed dependencies for a give edge
     std::vector<size_t> indegree(state.edges_.size());
 
@@ -798,6 +811,7 @@ Result<std::vector<const Edge*>> topo_process(
                 edge,
                 ctx,
                 source_store_path,
+                build_directories,
                 edge_map));
 
             processed_edges.push_back(edge);

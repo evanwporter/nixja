@@ -107,7 +107,8 @@ Result<void> stageDirectory(
 Result<void> linkPhase(
     const std::vector<StoreFile>& inputs,
     const fs::path& source_root,
-    const fs::path& build_relative) {
+    const fs::path& build_relative,
+    const std::vector<fs::path>& directories) {
 
     TRY_EC(fs::create_directories(source_root));
     std::unordered_set<fs::path> overlay_directories;
@@ -143,6 +144,12 @@ Result<void> linkPhase(
     }
 
     TRY_EC(fs::create_directories(source_root / build_relative));
+
+    for (const auto& directory : directories) {
+        if (directory.is_absolute() || !is_within(directory, "."))
+            return Err("Invalid directory path: {}", directory.string());
+        TRY_EC(fs::create_directories(source_root / directory));
+    }
 
     return { };
 }
@@ -318,6 +325,7 @@ Result<void> installPhonyOutputs(
 Result<void> nixja_task(
     const std::vector<std::string>& inputs,
     const std::vector<fs::path>& outputs,
+    const std::vector<fs::path>& directories,
     const fs::path& build_relative,
     const std::string& command,
     const std::string& description,
@@ -360,7 +368,8 @@ Result<void> nixja_task(
     TRY(linkPhase(
         store_files,
         source_root,
-        build_relative));
+        build_relative,
+        directories));
 
     spdlog::debug("Starting build phase");
     TRY(buildPhase(
@@ -412,6 +421,7 @@ int main(int argc, char* argv[]) {
 
     /// Combine following block with nixja-scan-deps
     std::vector<std::string> inputs, outputs;
+    std::vector<fs::path> directories;
 
     std::vector<std::string>* current_list = nullptr;
 
@@ -442,6 +452,12 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
             build_relative = argv[++i];
+        } else if (arg == "--directory") {
+            if (i + 1 >= argc) {
+                std::cerr << "Missing value for --directory\n";
+                return 1;
+            }
+            directories.emplace_back(argv[++i]);
         } else if (arg == "--rspfile" || arg == "--rspfile-content") {
             if (i + 1 >= argc) {
                 std::cerr << "Missing value for " << arg << '\n';
@@ -476,6 +492,7 @@ int main(int argc, char* argv[]) {
     const auto result = nixja_task(
         inputs,
         output_paths,
+        directories,
         build_relative,
         command,
         description,

@@ -427,3 +427,21 @@ def test_task_response_file(bin_dir, tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "result").read_text() == "argument with spaces\nsecond line"
+
+
+def test_task_recreates_command_directory(bin_dir, tmp_path):
+    import json
+
+    args_file = tmp_path / "arguments.json"
+    args_file.write_text(json.dumps([
+        "-i", "--exec-only", "-C", ".", "--directory", "nested/working",
+        "--", "cd nested/working && printf ok > ../../result",
+    ]))
+    env = os.environ.copy()
+    env["NIX_BUILD_TOP"] = str(tmp_path)
+    result = subprocess.run(
+        [str(bin_dir / "nixja-task" / "nixja-task"), "--args-file", str(args_file)],
+        cwd=tmp_path, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "result").read_text() == "ok"
