@@ -484,7 +484,8 @@ Result<void> process_static_edge(
         .buildPhase = buildPhase,
         .outputMethod = "nar",
         .inputSrcs = std::move(inputSrcs),
-        .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task_spec) }, { "passAsFile", "nixjaTaskArgs" } },
+        .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task_spec) },
+                      { "passAsFile", "nixjaTaskArgs" } },
     };
 
     TRY(create_derivation(edge, spec, false, store, edge_map));
@@ -597,12 +598,20 @@ Result<void> process_compilation_edges(
     // Add the database to the nix store
     const std::string data = database.dump();
     nix::StringSource source(data);
-    const auto db = store->addToStoreFromDump(source, "nixja-compile-commands.json", nix::FileSerialisationMethod::Flat, nix::ContentAddressMethod::Raw::Flat);
+    const auto db = store->addToStoreFromDump(
+        source,
+        "nixja-compile-commands.json",
+        nix::FileSerialisationMethod::Flat,
+        nix::ContentAddressMethod::Raw::Flat);
     const std::string db_path = store->printStorePath(db);
 
     spdlog::debug("Creating compilation database at {}", db_path);
 
-    task_spec.command = fmt::format("\"{}\" -C \"{}\" \"{}\"", NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path);
+    task_spec.command = fmt::format(
+        "\"{}\" -C \"{}\" \"{}\"",
+        NIXJA_SCAN_DEPS_PATH,
+        build_relative.string(),
+        db_path);
 
     const auto build_phase = make_task_command(task_spec, NIXJA_TASK_PATH);
 
@@ -920,14 +929,17 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
         auto& input = finalInputDrvs[derivation.derivation_path];
 
         if (input.is_null())
-            input = { { "dynamicOutputs", json::object() }, { "outputs", json::array() } };
+            input = { { "dynamicOutputs", { } },
+                      { "outputs", { } } };
 
+        /// TODO: Why is it using find here
         if (std::find(input["outputs"].begin(), input["outputs"].end(), derivation.output_name) == input["outputs"].end())
             input["outputs"].push_back(derivation.output_name);
 
         if (derivation.generates_drv)
             input["dynamicOutputs"][derivation.output_name] = {
-                { "dynamicOutputs", json::object() }, { "outputs", json::array({ "out" }) }
+                { "dynamicOutputs", json::object() },
+                { "outputs", json::array({ "out" }) }
             };
 
         install += fmt::format(

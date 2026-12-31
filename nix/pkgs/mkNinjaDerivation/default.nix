@@ -67,7 +67,7 @@ let
             name = "${name}.drv";
 
             # This is our custom install location. Meson or CMake will be configured to use
-            # this instead of cmake install directory
+            # this as the install directory
             out = "/build/nixja-install-dir";
 
             nativeBuildInputs = commonNativeBuildInputs ++ [
@@ -75,6 +75,7 @@ let
                 nixja
                 nixja-scan-deps
                 nixja-task
+                # TODO: Is patchelf needed here?
                 patchelf
             ];
 
@@ -127,6 +128,7 @@ let
             # This is used so nixja can find the bash program
             NIXJA_BASH = "${bash}/bin/bash";
 
+            # This is used by nixja-scan-deps to set the relevant compiler build flags
             NIXJA_CC_TYPE =
                 if stdenv.cc.isGNU then
                     "gcc"
@@ -143,7 +145,7 @@ let
     #  * Source files
     #  * Build artifacts
     #  * Configuration files
-    built_source = builtins.outputOf graph.outPath "out";
+    builtSource = builtins.outputOf graph.outPath "out";
 
     # Conventional package derivation.
     package = stdenv.mkDerivation (
@@ -153,7 +155,7 @@ let
 
             nativeBuildInputs = commonNativeBuildInputs;
 
-            nixjaSource = built_source;
+            nixjaSource = builtSource;
 
             phases = [
                 "nixjaRestorePhase"
@@ -163,7 +165,7 @@ let
                 "installCheckPhase"
             ];
 
-            # Phase where the `nixjaSource` is copied to be under NIX_BUILD_TOP
+            # Phase where the `nixjaSource` is copied to under NIX_BUILD_TOP
             nixjaRestorePhase = ''
                 nixjaMetadataDir="$(dirname "$(find "$nixjaSource" -name .nixja-source-dir -print -quit)")"
                 nixjaSourceRoot="$NIX_BUILD_TOP/$(cat "$nixjaMetadataDir/.nixja-source-dir")"
