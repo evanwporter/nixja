@@ -2,7 +2,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <vector>
 
@@ -147,6 +149,44 @@ Result<void> linkPhase(
     return { };
 }
 
+/// Return the directory of a leading `cd <dir> &&` in a shell command, if any.
+/// Handles bare, single-quoted and double-quoted (without escapes) paths.
+std::optional<std::filesystem::path> leadingCdDirectory(std::string_view command) {
+    const auto skip_space = [&] {
+        while (!command.empty() && (command.front() == ' ' || command.front() == '\t'))
+            command.remove_prefix(1);
+    };
+    skip_space();
+    if (!command.starts_with("cd ") && !command.starts_with("cd\t"))
+        return std::nullopt;
+    command.remove_prefix(3);
+    skip_space();
+    if (command.empty())
+        return std::nullopt;
+
+    std::string directory;
+    if (command.front() == '\'' || command.front() == '"') {
+        const char quote = command.front();
+        const auto end = command.find(quote, 1);
+        if (end == std::string_view::npos)
+            return std::nullopt;
+        directory = command.substr(1, end - 1);
+        if (quote == '"' && directory.find_first_of("\\$`") != std::string::npos)
+            return std::nullopt;
+        command.remove_prefix(end + 1);
+    } else {
+        const auto end = command.find_first_of(" \t;&|");
+        directory = command.substr(0, end);
+        if (directory.find_first_of("\\$`'\"*?~") != std::string::npos)
+            return std::nullopt;
+        command.remove_prefix(end == std::string_view::npos ? command.size() : end);
+    }
+    skip_space();
+    if (directory.empty() || !command.starts_with("&&"))
+        return std::nullopt;
+    return std::filesystem::path(directory);
+}
+
 // NOTE: inputs is currently unused
 Result<void> buildPhase(
     const std::vector<StoreFile>& inputs,
@@ -192,6 +232,15 @@ Result<void> buildPhase(
             return Err("Cannot write response file: {}", rspfile);
     }
 
+    // CMake creates every binary subdirectory at configure time and emits
+    // commands like `cd <binary-subdir> && ...`. Only directories holding
+    // inputs or outputs are staged here, so recreate the leading cd target.
+    if (const auto directory = leadingCdDirectory(command)) {
+        const auto absolute = (source_root / build_relative / *directory).lexically_normal();
+        if (is_within(absolute, source_root))
+            TRY_EC(fs::create_directories(absolute));
+    }
+
     // Print description and fall back on printing the command
     spdlog::info(description.empty() ? command : description);
 
@@ -229,6 +278,12 @@ Result<void> fixupPhase(
     }
 
     for (const auto& output : outputs) {
+        // Symlink outputs (e.g. CMake's `libfoo.so -> libfoo.so.1`) point at
+        // files owned by another task, typically a read-only staged input
+        // that was already patched when it was built. Never patch through them.
+        if (TRY_EC(fs::is_symlink(output)))
+            continue;
+
         // Relocatable object files are ELF too, but patchelf cannot patch
         // them. Only linked executables and shared objects have an rpath.
         if (!is_patchelf_compatible(output))

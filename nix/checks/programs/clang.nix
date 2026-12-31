@@ -2,7 +2,7 @@ final:
 let
     clang = final.llvmPackages_22.clang-unwrapped;
 in
-final.mkCMakePackage {
+final.mkCMakeDerivation {
     name = "clang";
     inherit (clang)
         src
