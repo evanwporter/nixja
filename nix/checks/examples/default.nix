@@ -378,6 +378,30 @@ pkgs: {
         '';
     };
 
+    example-command-directory = pkgs.mkNinjaDerivation {
+        name = "example-command-directory";
+        src = ./command-directory;
+
+        configurePhase = ''
+            runHook preConfigure
+            mkdir -p nested/working
+            runHook postConfigure
+        '';
+
+        installPhase = ''
+            runHook preInstall
+            install -Dm644 result "$out/result"
+            runHook postInstall
+        '';
+
+        doInstallCheck = true;
+        installCheckPhase = ''
+            runHook preInstallCheck
+            test "$(cat "$out/result")" = ok
+            runHook postInstallCheck
+        '';
+    };
+
     example-cmake-install = pkgs.mkCMakeDerivation {
         name = "example-cmake-install";
         src = ./cmake-install;

@@ -644,7 +644,7 @@ Result<std::vector<const Edge*>> topo_process(
     std::error_code directory_error;
     for (std::filesystem::recursive_directory_iterator it(ctx.build_root, directory_error), end;
          it != end && !directory_error; it.increment(directory_error)) {
-        if (it->is_directory(directory_error) && !it->is_symlink(directory_error))
+        if (std::filesystem::is_directory(it->symlink_status(directory_error)))
             build_directories.push_back(it->path().lexically_relative(source_root));
     }
     if (directory_error)
