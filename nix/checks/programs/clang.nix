@@ -1,8 +1,8 @@
-final:
+pkgs:
 let
-    clang = final.llvmPackages_22.clang-unwrapped;
+    clang = pkgs.llvmPackages_22.clang-unwrapped;
 in
-final.mkCMakePackage {
+pkgs.mkCMakePackage {
     name = "clang";
     inherit (clang)
         src
