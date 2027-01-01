@@ -174,12 +174,6 @@ Result<nix::StorePath> writeDerivation(
 /// and adding the prefix to the name
 std::string nixja_store_name(std::string_view name, std::string_view prefix);
 
-/// Execute shell command and capture stdout
-// Source - https://stackoverflow.com/a/478960
-// Posted by waqas, modified by community. See post 'Timeline' for change history
-// Retrieved 2026-10-31, License - CC BY-SA 4.0
-std::string exec(const char* cmd);
-
 /// Outputs everything after the `--` in the command
 /// TODO: Combine more efficiently with other cmd line parsing
 std::string arguments_after_separator(int argc, char* argv[]);

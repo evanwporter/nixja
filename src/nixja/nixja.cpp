@@ -228,6 +228,7 @@ Result<void> create_derivation(
     const fs::path nixja_task_path = NIXJA_TASK_PATH;
 
     // Collect source inputs.
+    // TODO: Why am I copying here?
     std::vector<std::string> inputSrcs = spec.inputSrcs;
 
     inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
@@ -237,6 +238,7 @@ Result<void> create_derivation(
     // Collect input derivations.
     json inputDrvs = json::object();
 
+    // Each edge gets the entire closure, not just its immediate inputs
     // Meson lists libraries behind order-only .symbols dependencies, so they are not direct inputs
     // but they still need to be tracked and parsed so nixja-task can find them.
     for (const Edge* current : edges) {
@@ -264,6 +266,7 @@ Result<void> create_derivation(
         }
     }
 
+    // TODO: Why am I making a copy of spec? The copy should be made at input.
     auto completeSpec = spec;
     completeSpec.inputSrcs = inputSrcs;
     completeSpec.inputDrvs = inputDrvs;
@@ -311,17 +314,19 @@ Result<ProcessedEdge> process_edge(
     const BuildContext& ctx,
     const std::vector<Derivation>& edge_map) {
     ProcessedEdge result;
-    std::unordered_set<std::string> generated_paths;
+
     const auto& store = ctx.store;
 
     // Generated headers can be hidden behind CMake's phony order-only
     // dependencies, so stage the full input closure for the scanner.
+    // TODO: Check that this isn't redundant with what happens in create_derivation
     InputsCollector collector;
     collector.VisitNode(edge->outputs_.front());
     for (const Node* input : collector.inputs()) {
         const Edge* producer = input->in_edge();
         if (producer && producer->is_phony())
             continue;
+
         const auto path = TRY(normalize_node_input(input, ctx));
 
         // CMake uses the build directory itself as an order-only marker
@@ -329,10 +334,10 @@ Result<ProcessedEdge> process_edge(
         // If the input is `.` then we skip it. CMake does this for some reason.
         if (path == "." && !producer)
             continue;
+
         result.inputs.push_back(path);
 
         if (producer) {
-            generated_paths.insert(path.generic_string());
 
             // Otherwise a previous build edge / derivation produced it, and so
             // we need to obtain the output path of the derivation.
@@ -353,6 +358,7 @@ Result<ProcessedEdge> process_edge(
             result.store_inputs.insert(fs::path(store->printStorePath(root)).filename().string());
         }
     }
+
     for (const auto* output : edge->is_phony() ? std::vector<Node*> { } : edge->outputs_) {
         const auto path = TRY(normalize_path(
             output->path(),
@@ -465,10 +471,13 @@ Result<void> process_static_edge(
     json inputSrcs = json::array({
         fs::path(store->printStorePath(task_store_path)).filename().string(),
     });
+
     for (const auto& input : processed.store_inputs)
         inputSrcs.push_back(input);
+
     for (const auto& input : inputs.store_paths)
         inputSrcs.push_back(fs::path(input).filename().string());
+
     for (const auto& input : task_spec.inputs) {
         if (!store->isInStore(input.source_store_path.string()))
             continue;
@@ -879,6 +888,9 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
     if (!parser.Load(ninja_file.string(), &error))
         return Err(error);
 
+    /// The targets to build
+    // TODO: Think about how I want to pass this, since I'm building only inside of a derivation I have more
+    // flexibility
     std::vector<const Node*> targets;
     if (requested_targets.empty()) {
         const auto defaults = state.DefaultNodes(&error);
@@ -948,6 +960,7 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
         if (input.is_null())
             input = { { "dynamicOutputs", json::object() }, { "outputs", json::array() } };
 
+        // Checks whther `output_name` is missing from input["outputs"]
         if (std::find(input["outputs"].begin(), input["outputs"].end(), derivation.output_name) == input["outputs"].end())
             input["outputs"].push_back(derivation.output_name);
 
@@ -963,7 +976,7 @@ Result<std::string> nixja_gen(const BuildContext& ctx) {
             derivation.output_path);
     }
 
-    // A builder RPC output must have the enclosing derivation's output name.
+    // A builder RPC output must have the parent derivation's output name.
     const auto* name = std::getenv("name");
     if (!name || !std::string_view(name).ends_with(".drv"))
         return Err("The enclosing derivation's name must end in .drv");

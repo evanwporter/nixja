@@ -36,6 +36,8 @@ std::string nixja_store_name(const std::string_view name, const std::string_view
     return prefix_with_separator + result;
 }
 
+// A lot of the stuff should be still be exposed but as a one time function in
+// nixja and nixja-scan-deps
 Result<nix::StorePath> writeDerivation(
     const nix::ref<nix::Store>& store,
     const DerivationSpec& spec) {
@@ -51,7 +53,8 @@ Result<nix::StorePath> writeDerivation(
     const auto bash = std::string(bash_env);
 
     // TODO: Handle propagateBuildInputs, depsBuildBuild, depsBuildTarget, etc...
-    // TODO: This specifically should be moved to nixja-gen, at the top level then common should just be forwarding this along
+    // TODO: This specifically should be moved to nixja, at the top level then common should just be forwarding this along
+    // via NIXJA_SOURCE
 
     const auto buildInputsEnv = std::getenv("buildInputs");
     const auto nativeBuildInputsEnv = std::getenv("nativeBuildInputs");
@@ -69,6 +72,7 @@ Result<nix::StorePath> writeDerivation(
 
     // Add the compiler and linker wrapper packages
     // $NIX_CC is the path to the compiler wrappers created by stdenv.mkDerivation
+    // TODO: Move to seperate function and call once in nixja and nixja-scan-deps
     for (const auto* name : { "NIX_CC", "NIX_BINTOOLS" }) {
         if (const auto* value = std::getenv(name))
             buildInputs.emplace_back(value);
@@ -139,9 +143,15 @@ Result<nix::StorePath> writeDerivation(
         + (spec.path.empty() ? "" : ":" + spec.path);
 
     env["buildPhase"] = spec.buildPhase;
+
+    // TODO: I dont think a seperate installPhase is needed anymore.
+    // Better to merge it into buildPhase
     env["installPhase"] = spec.installPhase;
     env["passAsFile"] = "installPhase " + (spec.extraEnv.is_object() ? spec.extraEnv.value("passAsFile", std::string { }) : std::string { });
     env["outputs"] = fmt::format("{}", fmt::join(spec.outputs, " "));
+
+    // TODO: Check the case where it doesn't submit outputs
+    // I think it always submits outputs
     if (spec.submitOutputs)
         env["requiredSystemFeatures"] = "builder-rpc-v0";
 
@@ -164,13 +174,15 @@ Result<nix::StorePath> writeDerivation(
 
     const json drv = {
         { "name", derivation_name },
-        /// TODO: other symstems
+        /// TODO: support other systems
         { "system", "x86_64-linux" },
         { "builder", bash },
         { "version", 4u },
         {
             "args",
             // TODO: Only append the phase var if its not empty
+            // alternatively this shall be removed if we combine into buildPhase
+            // BUG: No error if buildPhase and installPhase are empty
             json::array({ "-e", "-c", "eval \"$buildPhase\"; . \"$installPhasePath\"" }),
         },
         { "env", env },
@@ -181,26 +193,17 @@ Result<nix::StorePath> writeDerivation(
         { "outputs", outputs },
     };
 
+    /// The nix derivation
+    // TODO: Write derivation file directly, instead of converting from json
+    // TODO: Think about inlining this into next line
     const auto derivation = nix::derivation::parseJsonAndValidate(*store, drv);
 
+    /// The store path of Derivation
     const auto store_path = store->writeDerivation(derivation);
 
     spdlog::debug("Writing derivation too /nix/store/{}", store_path.to_string());
 
     return store_path;
-}
-
-std::string exec(const char* cmd) {
-    std::array<char, 128> buffer;
-    std::string result;
-    std::unique_ptr<FILE, decltype(&pclose)> pipe(popen(cmd, "r"), pclose);
-    if (!pipe) {
-        throw std::runtime_error("popen() failed!");
-    }
-    while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe.get()) != nullptr) {
-        result += buffer.data();
-    }
-    return result;
 }
 
 std::string arguments_after_separator(int argc, char* argv[]) {

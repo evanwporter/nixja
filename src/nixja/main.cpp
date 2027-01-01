@@ -58,6 +58,7 @@ static Result<BuildContext> make_build_context(const argparse::ArgumentParser& p
     /// The directory where nixja is called from, and the directory that we
     /// add to the store as `source`.
     const auto current = TRY_EC(fs::current_path());
+
     const auto source_root = TRY_EC(fs::canonical(current));
 
     /// The directory where Ninja commands run and build.ninja is located.
