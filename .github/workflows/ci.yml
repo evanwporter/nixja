@@ -84,6 +84,7 @@ jobs:
                     - example-static-source
                     - example-static-explicit-inputs
                     - example-response-file
+                    - example-command-directory
                     # - example-phony
                     # - clang
                     - nix
