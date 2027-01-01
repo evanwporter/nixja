@@ -1,0 +1,5 @@
+rule generate
+  command = cd nested/working && printf ok > ../../result
+
+build result: generate
+default result

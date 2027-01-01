@@ -129,6 +129,9 @@ struct StoreFile {
 struct TaskSpec {
     std::vector<StoreFile> inputs;
 
+    /// Directories to create relative to the source root.
+    std::vector<std::filesystem::path> directories;
+
     std::vector<std::filesystem::path> outputs;
 
     /// Absolute source root. Inputs are linked under it, and the command runs

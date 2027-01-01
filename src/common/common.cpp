@@ -218,6 +218,9 @@ std::string make_task_arguments(const TaskSpec& spec) {
         args.push_back(output.string());
     args.insert(args.end(), { "-C", spec.build_relative.string() });
 
+    for (const auto& directory : spec.directories)
+        args.insert(args.end(), { "--directory", directory.string() });
+
     if (spec.phony)
         args.push_back("--phony");
 
