@@ -110,6 +110,27 @@ Result<nix::StorePath> writeDerivation(
     for (const auto& variable : spec.unsetEnv)
         env.erase(variable);
 
+    // Environment variables which are created by the nix derivation and probably
+    // don't need to be passed along
+    // TODO: Move this into nixja, since we don't need to check for grandchildren derivations
+    for (const auto* variable : {
+             "src",
+             "srcs",
+             "sourceRoot",
+             "setSourceRoot",
+             "unpackPhase",
+             "unpackCmd",
+             "preUnpack",
+             "postUnpack",
+             "dontUnpack",
+             "patches",
+             "patchFlags",
+             "patchPhase",
+             "prePatch",
+             "postPatch",
+             "dontPatch" })
+        env.erase(variable);
+
     env["name"] = derivation_name;
 
     // paths directly from $buildInputs and $nativeBuildInputs
