@@ -2,7 +2,7 @@ pkgs:
 let
     clang = pkgs.llvmPackages_22.clang-unwrapped;
 in
-pkgs.mkCMakePackage {
+pkgs.mkCMakeDerivation {
     name = "clang";
     inherit (clang)
         src
