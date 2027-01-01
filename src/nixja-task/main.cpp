@@ -229,6 +229,10 @@ Result<void> fixupPhase(
     }
 
     for (const auto& output : outputs) {
+        // Skip symlinks. We don't want to try and patch through them.
+        if (TRY_EC(fs::is_symlink(output)))
+            continue;
+
         // Relocatable object files are ELF too, but patchelf cannot patch
         // them. Only linked executables and shared objects have an rpath.
         if (!is_patchelf_compatible(output))
