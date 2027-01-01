@@ -1,12 +1,12 @@
 <div align="center">
 
-# Nixja
+# nixja
 
-Harnessing the power of nix with [Ninja](https://ninja-build.org/) build files to achieve incremental compilation.
+Harnessing the power of nix with [ninja](https://ninja-build.org/) build files to achieve incremental compilation in 1.9k loc.
 
-Its a drop in (not really) replacement for ninja in 1.7k LOC.
+The hope is to maintain first class support for Ninja files generated with Meson and CMake while also being very simple and maintainable.
 
-But the hope is to maintain first class support for Ninja files generated with Meson and CMake while also being very simple and maintainable.
+nixja's primary usecase is incremental builds in the cloud and quicker rebuilds of containers.
 
 ![](./demo.gif)
 
@@ -43,6 +43,8 @@ The overlay exposes the following drop in replacements for `pkgs.stdenv.mkDeriva
 * `mkCMakeDerivation`
 
 Then you just build your package the same way you would normally build a package with `mkDerivation`.
+
+For examples you can check out [this list of derivations](./nix/checks/programs/) for programs which all build with nixja (including clang!)
 
 ## Nixja vs Nix-Ninja
 
