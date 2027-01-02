@@ -113,6 +113,7 @@ Result<fs::path> normalize_node_input(
     // Otherwise the node is a source file
     else
         TRY(validate_input_path(path, source_root, build_root, store));
+
     return path;
 }
 
@@ -305,7 +306,7 @@ Result<void> create_derivation(
         const std::string name = batch.empty() ? "out" : batch_output_name(current);
 
         /// For static edges this is the final output path. But for dynamic edges this is the derivation path
-        /// that build the final output
+        /// that builds the final output
         const auto ca_output = nix::DownstreamPlaceholder::unknownCaOutput(
             drv_path,
             name);
@@ -644,7 +645,12 @@ Result<void> process_compilation_edges(
     // Add the database to the nix store
     const std::string data = database.dump();
     nix::StringSource source(data);
-    const auto db = store->addToStoreFromDump(source, "nixja-compile-commands.json", nix::FileSerialisationMethod::Flat, nix::ContentAddressMethod::Raw::Flat);
+    const auto db = store->addToStoreFromDump(
+        source,
+        "nixja-compile-commands.json",
+        nix::FileSerialisationMethod::Flat,
+        nix::ContentAddressMethod::Raw::Flat);
+
     const std::string db_path = store->printStorePath(db);
 
     spdlog::debug("Creating compilation database at {}", db_path);
@@ -656,7 +662,7 @@ Result<void> process_compilation_edges(
     /// Create the derivation that will run nixja-scan-deps, and generate a bunch of mini derivations.
     /// The output of this is a derivation with multiple output possibilities. By output possibility I mean
     /// "out".
-    const DerivationSpec spec {
+    DerivationSpec spec {
         .name = "compile-scan-batch",
         .storeNamePrefix = "nixja-gen",
         .buildPhase = build_phase,
@@ -667,9 +673,9 @@ Result<void> process_compilation_edges(
         .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task_spec) }, { "passAsFile", "nixjaTaskArgs" } },
     };
 
-    auto complete_spec = spec;
-    complete_spec.inputSrcs.push_back(fs::path(db_path).filename().string());
-    TRY(create_derivation(edges.front(), complete_spec, true, store, edge_map, edges));
+    spec.inputSrcs.push_back(fs::path(db_path).filename().string());
+    TRY(create_derivation(edges.front(), spec, true, store, edge_map, edges));
+
     return { };
 }
 
