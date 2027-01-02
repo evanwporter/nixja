@@ -8,7 +8,6 @@
 #include <set>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -208,23 +207,20 @@ bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char
 /**
  * @brief Creates a Nix derivation for a Ninja build edge.
  *
- * @param edge The Ninja build edge to process.
+ * @param edges The Ninja build edges to process.
  * @param spec The initial specification for the Nix derivation.
  * @param generates_drv Whether the derivation generates another derivation.
- * @param source_store_path The source root's path in the Nix store.
  * @param store The Nix store used to create the derivation.
  * @param[out] edge_map Maps Ninja edge IDs to their generated derivations.
  * @return Success or an error if derivation creation fails.
  */
 Result<void> create_derivation(
-    // TODO: Combine edge with batch below
-    const Edge* edge,
+    const std::vector<const Edge*>& edges,
     // We are specifically creating a copy on purpose
     DerivationSpec spec,
     const bool generates_drv,
     const nix::ref<nix::Store> store,
-    std::vector<Derivation>& edge_map,
-    const std::vector<const Edge*>& batch = { }) {
+    std::vector<Derivation>& edge_map) {
 
     // processing a edge means creating a drv file for it
 
@@ -237,9 +233,6 @@ Result<void> create_derivation(
 
     inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
     inputSrcs.push_back(nixja_task_path.parent_path().parent_path().filename().string());
-
-    // TODO: Remove this line, we should rename batch to edges
-    const std::vector<const Edge*> edges = batch.empty() ? std::vector<const Edge*> { edge } : batch;
 
     /// Corresponds to the derivations input.drvs
     json inputDrvs = json::object();
@@ -291,7 +284,7 @@ Result<void> create_derivation(
 
     for (const Edge* current : edges) {
         /// Name is the output name (by default this is `out`)
-        const std::string name = batch.empty() ? "out" : batch_output_name(current);
+        const std::string name = generates_drv ? batch_output_name(current) : "out";
 
         /// For static edges this is the final output path. But for dynamic edges this is the derivation path
         /// that builds the final output
@@ -458,7 +451,6 @@ Result<void> process_static_edge(
 
         if (generated != processed.generated_inputs.end()
             && generated->file_relative == destination) {
-
             inputs.files.push_back(*generated++);
 
         } else {
@@ -507,7 +499,6 @@ Result<void> process_static_edge(
         if (!store->isInStore(input.source_store_path.string()))
             continue;
 
-        // TODO: Check if we can skip converting to StorePath
         const auto [store_path, _] = store->toStorePath(input.source_store_path.string());
 
         // Every path needs to be added to input srcs
@@ -524,7 +515,7 @@ Result<void> process_static_edge(
         .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task_spec) }, { "passAsFile", "nixjaTaskArgs" } },
     };
 
-    TRY(create_derivation(edge, spec, false, store, edge_map));
+    TRY(create_derivation({ edge }, spec, false, store, edge_map));
 
     return { };
 }
@@ -662,7 +653,7 @@ Result<void> process_compilation_edges(
     };
 
     spec.inputSrcs.push_back(fs::path(db_path).filename().string());
-    TRY(create_derivation(edges.front(), spec, true, store, edge_map, edges));
+    TRY(create_derivation(edges, spec, true, store, edge_map));
 
     return { };
 }
