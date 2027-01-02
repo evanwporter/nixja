@@ -8,6 +8,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -83,6 +84,18 @@ struct Derivation {
     /// Output path, including the downstream placeholder for dynamic derivations.
     std::string output_path;
 };
+
+/// Represents a Ninja node that has been added to the nix store
+struct StoreNode {
+    /// The normalized path relative to source_root
+    /// TODO: Not entirely sure we need to track this
+    fs::path path;
+
+    /// The path in the nix store
+    fs::path store_path;
+};
+
+using NodeCache = std::unordered_map<Node*, StoreNode>;
 
 /// Produced inputs may not exist until their producing edge has run.
 Result<fs::path> normalize_node_input(
@@ -215,6 +228,7 @@ bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char
  * @return Success or an error if derivation creation fails.
  */
 Result<void> create_derivation(
+    // TODO: Combine edge with batch below
     const Edge* edge,
     const DerivationSpec& spec,
     const bool generates_drv,
@@ -234,8 +248,10 @@ Result<void> create_derivation(
     inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
     inputSrcs.push_back(nixja_task_path.parent_path().parent_path().filename().string());
 
+    // TODO: Remove this line, we should rename batch to edges
     const std::vector<const Edge*> edges = batch.empty() ? std::vector<const Edge*> { edge } : batch;
-    // Collect input derivations.
+
+    /// Corresponds to the derivations input.drvs
     json inputDrvs = json::object();
 
     // Each edge gets the entire closure, not just its immediate inputs
@@ -246,18 +262,30 @@ Result<void> create_derivation(
         collector.VisitNode(current->outputs_.front());
         for (const Node* node : collector.inputs()) {
             const Edge* producer = node->in_edge();
+
+            // If the node does not have a producer then its a source file, so we skip it.
             if (!producer || producer->is_phony())
                 continue;
+
+            // The producer's derivation
             const auto& derivation = edge_map[producer->id_];
+
             auto& input = inputDrvs[derivation.derivation_path];
+
+            // If it doesn't exist then we create it. The only reason it would exist is if the derivation
+            // outputs multiple nodes, and this is the second+ node we need.
             if (input.is_null())
                 input = {
                     { "dynamicOutputs", json::object() },
                     { "outputs", json::array() }
                 };
+
             const std::string& output = derivation.output_name;
+
             if (std::find(input["outputs"].begin(), input["outputs"].end(), output) == input["outputs"].end())
                 input["outputs"].push_back(output);
+
+            // For dynamic edges, where the we need to run the scanner
             if (derivation.generates_drv)
                 input["dynamicOutputs"][output] = {
                     { "dynamicOutputs", json::object() },
@@ -270,6 +298,7 @@ Result<void> create_derivation(
     auto completeSpec = spec;
     completeSpec.inputSrcs = inputSrcs;
     completeSpec.inputDrvs = inputDrvs;
+
     const auto drv_path = TRY(writeDerivation(store, completeSpec));
 
     for (const Edge* current : edges) {
@@ -313,6 +342,7 @@ Result<ProcessedEdge> process_edge(
     const Edge* edge,
     const BuildContext& ctx,
     const std::vector<Derivation>& edge_map) {
+
     ProcessedEdge result;
 
     const auto& store = ctx.store;
@@ -352,8 +382,10 @@ Result<ProcessedEdge> process_edge(
                 && std::find(result.outputs.begin(), result.outputs.end(), path) == result.outputs.end())
                 result.outputs.push_back(path);
 
-        } else if (path.is_absolute()) {
-            // Its already in the nix store
+        }
+
+        // Its already in the nix store
+        else if (path.is_absolute()) {
             const auto [root, subpath] = store->toStorePath(path.string());
             result.store_inputs.insert(fs::path(store->printStorePath(root)).filename().string());
         }
@@ -369,6 +401,7 @@ Result<ProcessedEdge> process_edge(
         TRY(validate_output_path(path, ctx.source_root, ctx.build_root, store));
         result.outputs.push_back(path);
     }
+
     result.command = edge->EvaluateCommand();
     return result;
 }
@@ -400,6 +433,7 @@ Result<void> process_static_edge(
 
     TaskSpec task_spec;
     task_spec.phony = edge->is_phony();
+
     if (!task_spec.phony)
         task_spec.directories = build_directories;
 
@@ -478,6 +512,7 @@ Result<void> process_static_edge(
     for (const auto& input : inputs.store_paths)
         inputSrcs.push_back(fs::path(input).filename().string());
 
+    /// TODO: Check if create_derivatin already does something like this
     for (const auto& input : task_spec.inputs) {
         if (!store->isInStore(input.source_store_path.string()))
             continue;
@@ -581,6 +616,7 @@ Result<void> process_compilation_edges(
             const auto& reference = input.source_store_path;
             const auto& destination = input.file_relative;
             if (destination == build_relative.lexically_normal())
+
                 continue;
 
             // All scans in a batch share the same staging tree. Keep each
@@ -647,6 +683,7 @@ Result<std::vector<const Edge*>> topo_process(
     const BuildContext& ctx,
     const std::string& source_store_path,
     std::vector<Derivation>& edge_map) {
+
     const auto& store = ctx.store;
     const auto& source_root = ctx.source_root;
 
@@ -703,6 +740,7 @@ Result<std::vector<const Edge*>> topo_process(
         if (const Edge* edge = node->in_edge())
             closure.insert(edge);
 
+    // TODO: Remove
     for (const Edge* edge : closure) {
         if (edge->is_phony()) {
             spdlog::debug(
@@ -789,6 +827,7 @@ Result<std::vector<const Edge*>> topo_process(
             }
 
             // TODO: Idk why this stuff is here. We could put it inside is_compile_command
+            // TODO: We should only be calling EvaluateCommand once per command
             llvm::BumpPtrAllocator allocator;
             llvm::StringSaver saver(allocator);
             llvm::SmallVector<const char*> args;
