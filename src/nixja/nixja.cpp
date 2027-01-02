@@ -230,7 +230,8 @@ bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char
 Result<void> create_derivation(
     // TODO: Combine edge with batch below
     const Edge* edge,
-    const DerivationSpec& spec,
+    // We are specifically creating a copy on purpose
+    DerivationSpec spec,
     const bool generates_drv,
     const nix::ref<nix::Store> store,
     std::vector<Derivation>& edge_map,
@@ -294,12 +295,10 @@ Result<void> create_derivation(
         }
     }
 
-    // TODO: Why am I making a copy of spec? The copy should be made at input.
-    auto completeSpec = spec;
-    completeSpec.inputSrcs = inputSrcs;
-    completeSpec.inputDrvs = inputDrvs;
+    spec.inputSrcs = inputSrcs;
+    spec.inputDrvs = inputDrvs;
 
-    const auto drv_path = TRY(writeDerivation(store, completeSpec));
+    const auto drv_path = TRY(writeDerivation(store, spec));
 
     for (const Edge* current : edges) {
         /// Name is the output name (by default this is `out`)
