@@ -187,6 +187,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
 
         const auto [task_store_path, _] = store->toStorePath(task_command.string());
 
+        StoreFileCache store_file_cache;
         for (const auto& [entry, scan_result] :
              std::views::zip(database, scan_results)) {
 
@@ -226,7 +227,7 @@ Result<void> nixja_scan_deps(const fs::path& compilation_database, const fs::pat
                 TaskInputs task_inputs;
 
                 for (const auto& path : deps.local)
-                    TRY(add_input_to_store(path, store, source_root, build_root, task_inputs));
+                    TRY(add_input_to_store(path, store, source_root, build_root, task_inputs, store_file_cache));
 
                 // input_files are passed to nixja-task because its needs to link these files to places
                 // under source_root

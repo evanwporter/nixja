@@ -100,6 +100,7 @@ Result<fs::path> normalize_node_input(
     // Otherwise the node is a source file
     else
         TRY(validate_input_path(path, source_root, build_root, store));
+
     return path;
 }
 
@@ -206,21 +207,20 @@ bool is_compile_command(clang::driver::Driver& driver, llvm::ArrayRef<const char
 /**
  * @brief Creates a Nix derivation for a Ninja build edge.
  *
- * @param edge The Ninja build edge to process.
+ * @param edges The Ninja build edges to process.
  * @param spec The initial specification for the Nix derivation.
  * @param generates_drv Whether the derivation generates another derivation.
- * @param source_store_path The source root's path in the Nix store.
  * @param store The Nix store used to create the derivation.
  * @param[out] edge_map Maps Ninja edge IDs to their generated derivations.
  * @return Success or an error if derivation creation fails.
  */
 Result<void> create_derivation(
-    const Edge* edge,
-    const DerivationSpec& spec,
+    const std::vector<const Edge*>& edges,
+    // We are specifically creating a copy on purpose
+    DerivationSpec spec,
     const bool generates_drv,
     const nix::ref<nix::Store> store,
-    std::vector<Derivation>& edge_map,
-    const std::vector<const Edge*>& batch = { }) {
+    std::vector<Derivation>& edge_map) {
 
     // processing a edge means creating a drv file for it
 
@@ -234,8 +234,7 @@ Result<void> create_derivation(
     inputSrcs.push_back(nixja_scan_deps_path.parent_path().parent_path().filename().string());
     inputSrcs.push_back(nixja_task_path.parent_path().parent_path().filename().string());
 
-    const std::vector<const Edge*> edges = batch.empty() ? std::vector<const Edge*> { edge } : batch;
-    // Collect input derivations.
+    /// Corresponds to the derivations input.drvs
     json inputDrvs = json::object();
 
     // Each edge gets the entire closure, not just its immediate inputs
@@ -246,18 +245,30 @@ Result<void> create_derivation(
         collector.VisitNode(current->outputs_.front());
         for (const Node* node : collector.inputs()) {
             const Edge* producer = node->in_edge();
+
+            // If the node does not have a producer then its a source file, so we skip it.
             if (!producer || producer->is_phony())
                 continue;
+
+            // The producer's derivation
             const auto& derivation = edge_map[producer->id_];
+
             auto& input = inputDrvs[derivation.derivation_path];
+
+            // If it doesn't exist then we create it. The only reason it would exist is if the derivation
+            // outputs multiple nodes, and this is the second+ node we need.
             if (input.is_null())
                 input = {
                     { "dynamicOutputs", json::object() },
                     { "outputs", json::array() }
                 };
+
             const std::string& output = derivation.output_name;
+
             if (std::find(input["outputs"].begin(), input["outputs"].end(), output) == input["outputs"].end())
                 input["outputs"].push_back(output);
+
+            // For dynamic edges, where the we need to run the scanner
             if (derivation.generates_drv)
                 input["dynamicOutputs"][output] = {
                     { "dynamicOutputs", json::object() },
@@ -266,18 +277,17 @@ Result<void> create_derivation(
         }
     }
 
-    // TODO: Why am I making a copy of spec? The copy should be made at input.
-    auto completeSpec = spec;
-    completeSpec.inputSrcs = inputSrcs;
-    completeSpec.inputDrvs = inputDrvs;
-    const auto drv_path = TRY(writeDerivation(store, completeSpec));
+    spec.inputSrcs = inputSrcs;
+    spec.inputDrvs = inputDrvs;
+
+    const auto drv_path = TRY(writeDerivation(store, spec));
 
     for (const Edge* current : edges) {
         /// Name is the output name (by default this is `out`)
-        const std::string name = batch.empty() ? "out" : batch_output_name(current);
+        const std::string name = generates_drv ? batch_output_name(current) : "out";
 
         /// For static edges this is the final output path. But for dynamic edges this is the derivation path
-        /// that build the final output
+        /// that builds the final output
         const auto ca_output = nix::DownstreamPlaceholder::unknownCaOutput(
             drv_path,
             name);
@@ -313,6 +323,7 @@ Result<ProcessedEdge> process_edge(
     const Edge* edge,
     const BuildContext& ctx,
     const std::vector<Derivation>& edge_map) {
+
     ProcessedEdge result;
 
     const auto& store = ctx.store;
@@ -352,8 +363,10 @@ Result<ProcessedEdge> process_edge(
                 && std::find(result.outputs.begin(), result.outputs.end(), path) == result.outputs.end())
                 result.outputs.push_back(path);
 
-        } else if (path.is_absolute()) {
-            // Its already in the nix store
+        }
+
+        // Its already in the nix store
+        else if (path.is_absolute()) {
             const auto [root, subpath] = store->toStorePath(path.string());
             result.store_inputs.insert(fs::path(store->printStorePath(root)).filename().string());
         }
@@ -369,6 +382,7 @@ Result<ProcessedEdge> process_edge(
         TRY(validate_output_path(path, ctx.source_root, ctx.build_root, store));
         result.outputs.push_back(path);
     }
+
     result.command = edge->EvaluateCommand();
     return result;
 }
@@ -379,7 +393,8 @@ Result<void> process_static_edge(
     const BuildContext& ctx,
     const std::string& source_store_path,
     const std::vector<fs::path>& build_directories,
-    std::vector<Derivation>& edge_map) {
+    std::vector<Derivation>& edge_map,
+    StoreFileCache& store_file_cache) {
 
     // TODO: Inline the following:
     const auto& store = ctx.store;
@@ -400,6 +415,7 @@ Result<void> process_static_edge(
 
     TaskSpec task_spec;
     task_spec.phony = edge->is_phony();
+
     if (!task_spec.phony)
         task_spec.directories = build_directories;
 
@@ -435,7 +451,6 @@ Result<void> process_static_edge(
 
         if (generated != processed.generated_inputs.end()
             && generated->file_relative == destination) {
-
             inputs.files.push_back(*generated++);
 
         } else {
@@ -446,7 +461,8 @@ Result<void> process_static_edge(
                 store,
                 source_root,
                 build_root,
-                inputs));
+                inputs,
+                store_file_cache));
         }
     }
 
@@ -478,11 +494,11 @@ Result<void> process_static_edge(
     for (const auto& input : inputs.store_paths)
         inputSrcs.push_back(fs::path(input).filename().string());
 
+    /// TODO: Check if create_derivatin already does something like this
     for (const auto& input : task_spec.inputs) {
         if (!store->isInStore(input.source_store_path.string()))
             continue;
 
-        // TODO: Check if we can skip converting to StorePath
         const auto [store_path, _] = store->toStorePath(input.source_store_path.string());
 
         // Every path needs to be added to input srcs
@@ -499,7 +515,7 @@ Result<void> process_static_edge(
         .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task_spec) }, { "passAsFile", "nixjaTaskArgs" } },
     };
 
-    TRY(create_derivation(edge, spec, false, store, edge_map));
+    TRY(create_derivation({ edge }, spec, false, store, edge_map));
 
     return { };
 }
@@ -525,14 +541,14 @@ Result<void> process_compilation_edges(
     json database = json::array();
 
     std::vector<std::string> outputs;
-    json store_inputs = json::array();
+    json inputSrcs = json::array();
 
     // Loop through NIX_CFLAGS_COMPILE and add each src to store_inputs
     if (const char* flags = std::getenv("NIX_CFLAGS_COMPILE")) {
         for (const auto& path : parseCompileCommand(flags)) {
             if (store->isInStore(path)) {
                 const auto [root, ignored] = store->toStorePath(path);
-                store_inputs.push_back(std::string(root.to_string()));
+                inputSrcs.push_back(std::string(root.to_string()));
             }
         }
     }
@@ -551,7 +567,8 @@ Result<void> process_compilation_edges(
         .description = "Scanning compilation dependencies",
         .exec_only = true,
     };
-    store_inputs.push_back(fs::path(source_store_path).filename().string());
+
+    inputSrcs.push_back(fs::path(source_store_path).filename().string());
     for (const Edge* edge : edges) {
         if (edge->inputs_.empty() || edge->outputs_.empty())
             return Err("Compilation edge {} has no input or output", edge->id_);
@@ -569,7 +586,7 @@ Result<void> process_compilation_edges(
         for (const auto& path : processed.outputs)
             edge_outputs.push_back(path.generic_string());
         for (const auto& input : processed.store_inputs)
-            store_inputs.push_back(input);
+            inputSrcs.push_back(input);
 
         /// List of every input node for this edge
         json ninja_inputs = json::array();
@@ -609,32 +626,35 @@ Result<void> process_compilation_edges(
     // Add the database to the nix store
     const std::string data = database.dump();
     nix::StringSource source(data);
-    const auto db = store->addToStoreFromDump(source, "nixja-compile-commands.json", nix::FileSerialisationMethod::Flat, nix::ContentAddressMethod::Raw::Flat);
+    const auto db = store->addToStoreFromDump(
+        source,
+        "nixja-compile-commands.json",
+        nix::FileSerialisationMethod::Flat,
+        nix::ContentAddressMethod::Raw::Flat);
+
     const std::string db_path = store->printStorePath(db);
 
     spdlog::debug("Creating compilation database at {}", db_path);
 
     task_spec.command = fmt::format("\"{}\" -C \"{}\" \"{}\"", NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path);
 
-    const auto build_phase = make_task_command(task_spec, NIXJA_TASK_PATH);
-
     /// Create the derivation that will run nixja-scan-deps, and generate a bunch of mini derivations.
     /// The output of this is a derivation with multiple output possibilities. By output possibility I mean
     /// "out".
-    const DerivationSpec spec {
+    DerivationSpec spec {
         .name = "compile-scan-batch",
         .storeNamePrefix = "nixja-gen",
-        .buildPhase = build_phase,
+        .buildPhase = make_task_command(task_spec, NIXJA_TASK_PATH),
         .outputMethod = "text",
         .submitOutputs = true,
         .outputs = outputs,
-        .inputSrcs = std::move(store_inputs),
+        .inputSrcs = std::move(inputSrcs),
         .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task_spec) }, { "passAsFile", "nixjaTaskArgs" } },
     };
 
-    auto complete_spec = spec;
-    complete_spec.inputSrcs.push_back(fs::path(db_path).filename().string());
-    TRY(create_derivation(edges.front(), complete_spec, true, store, edge_map, edges));
+    spec.inputSrcs.push_back(fs::path(db_path).filename().string());
+    TRY(create_derivation(edges, spec, true, store, edge_map));
+
     return { };
 }
 
@@ -647,6 +667,7 @@ Result<std::vector<const Edge*>> topo_process(
     const BuildContext& ctx,
     const std::string& source_store_path,
     std::vector<Derivation>& edge_map) {
+
     const auto& store = ctx.store;
     const auto& source_root = ctx.source_root;
 
@@ -703,6 +724,7 @@ Result<std::vector<const Edge*>> topo_process(
         if (const Edge* edge = node->in_edge())
             closure.insert(edge);
 
+    // TODO: Remove
     for (const Edge* edge : closure) {
         if (edge->is_phony()) {
             spdlog::debug(
@@ -766,6 +788,7 @@ Result<std::vector<const Edge*>> topo_process(
     clang::DiagnosticOptions diagnostic_options;
     auto diagnostics = clang::CompilerInstance::createDiagnostics(*llvm::vfs::getRealFileSystem(), diagnostic_options);
     size_t processed = 0;
+    StoreFileCache store_file_cache;
 
     std::vector<const Edge*> processed_edges;
     processed_edges.reserve(closure.size());
@@ -789,6 +812,7 @@ Result<std::vector<const Edge*>> topo_process(
             }
 
             // TODO: Idk why this stuff is here. We could put it inside is_compile_command
+            // TODO: We should only be calling EvaluateCommand once per command
             llvm::BumpPtrAllocator allocator;
             llvm::StringSaver saver(allocator);
             llvm::SmallVector<const char*> args;
@@ -833,7 +857,8 @@ Result<std::vector<const Edge*>> topo_process(
                 ctx,
                 source_store_path,
                 build_directories,
-                edge_map));
+                edge_map,
+                store_file_cache));
 
             processed_edges.push_back(edge);
 

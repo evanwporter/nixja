@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -194,13 +195,20 @@ struct TaskInputs {
     std::unordered_set<std::filesystem::path> visited;
 };
 
+/// Successful imports shared by tasks within one build or scan.
+struct StoreFileCache {
+    std::unordered_map<std::filesystem::path, StoreFile> files;
+    std::unordered_map<std::filesystem::path, std::string> store_paths;
+};
+
 /// Import a validated local input, resolving symlinks to their targets.
 Result<void> add_input_to_store(
     const std::filesystem::path& dependency,
     const nix::ref<nix::Store>& store,
     const std::filesystem::path& source_root,
     const std::filesystem::path& dependency_root,
-    TaskInputs& inputs);
+    TaskInputs& inputs,
+    StoreFileCache& cache);
 
 /// Normalize a path to either:
 /// - a relative path from build_root to a location under source_root
