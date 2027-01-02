@@ -400,7 +400,8 @@ Result<void> process_static_edge(
     const BuildContext& ctx,
     const std::string& source_store_path,
     const std::vector<fs::path>& build_directories,
-    std::vector<Derivation>& edge_map) {
+    std::vector<Derivation>& edge_map,
+    StoreFileCache& store_file_cache) {
 
     // TODO: Inline the following:
     const auto& store = ctx.store;
@@ -468,7 +469,8 @@ Result<void> process_static_edge(
                 store,
                 source_root,
                 build_root,
-                inputs));
+                inputs,
+                store_file_cache));
         }
     }
 
@@ -795,6 +797,7 @@ Result<std::vector<const Edge*>> topo_process(
     clang::DiagnosticOptions diagnostic_options;
     auto diagnostics = clang::CompilerInstance::createDiagnostics(*llvm::vfs::getRealFileSystem(), diagnostic_options);
     size_t processed = 0;
+    StoreFileCache store_file_cache;
 
     std::vector<const Edge*> processed_edges;
     processed_edges.reserve(closure.size());
@@ -863,7 +866,8 @@ Result<std::vector<const Edge*>> topo_process(
                 ctx,
                 source_store_path,
                 build_directories,
-                edge_map));
+                edge_map,
+                store_file_cache));
 
             processed_edges.push_back(edge);
 

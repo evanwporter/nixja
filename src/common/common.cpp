@@ -380,7 +380,8 @@ Result<void> add_input_to_store(
     const nix::ref<nix::Store>& store,
     const fs::path& source_root,
     const fs::path& build_root,
-    TaskInputs& inputs) {
+    TaskInputs& inputs,
+    StoreFileCache& cache) {
 
     TRY(validate_input_path(
         path, source_root, build_root, store));
@@ -388,8 +389,12 @@ Result<void> add_input_to_store(
     const auto absolute = (build_root / path).lexically_normal();
 
     if (store->isInStore(absolute.string())) {
-        const auto [root, subpath] = store->toStorePath(absolute.string());
-        inputs.store_paths.insert(store->printStorePath(root));
+        auto cached = cache.store_paths.find(absolute);
+        if (cached == cache.store_paths.end()) {
+            const auto [root, subpath] = store->toStorePath(absolute.string());
+            cached = cache.store_paths.emplace(absolute, store->printStorePath(root)).first;
+        }
+        inputs.store_paths.insert(cached->second);
         return { };
     }
 
@@ -398,6 +403,10 @@ Result<void> add_input_to_store(
         return { };
 
     try {
+        if (const auto cached = cache.files.find(absolute); cached != cache.files.end()) {
+            inputs.files.push_back(cached->second);
+            return { };
+        }
         const auto resolved = fs::canonical(absolute);
         // Check if it’s in the store. If it is then we separate the nix store path and
         // the sub path and if the nix store path matches the sub math then it’s a top
@@ -415,10 +424,12 @@ Result<void> add_input_to_store(
                   nix::ContentAddressMethod::Raw::NixArchive)));
 
         // Add it to our input files
-        inputs.files.push_back({
+        const StoreFile file {
             .source_store_path = stored,
             .file_relative = absolute.lexically_relative(source_root),
-        });
+        };
+        cache.files.emplace(absolute, file);
+        inputs.files.push_back(file);
 
         return { };
 
