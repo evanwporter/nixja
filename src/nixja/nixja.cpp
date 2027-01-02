@@ -85,18 +85,6 @@ struct Derivation {
     std::string output_path;
 };
 
-/// Represents a Ninja node that has been added to the nix store
-struct StoreNode {
-    /// The normalized path relative to source_root
-    /// TODO: Not entirely sure we need to track this
-    fs::path path;
-
-    /// The path in the nix store
-    fs::path store_path;
-};
-
-using NodeCache = std::unordered_map<Node*, StoreNode>;
-
 /// Produced inputs may not exist until their producing edge has run.
 Result<fs::path> normalize_node_input(
     const Node* node,
@@ -560,14 +548,14 @@ Result<void> process_compilation_edges(
     json database = json::array();
 
     std::vector<std::string> outputs;
-    json store_inputs = json::array();
+    json inputSrcs = json::array();
 
     // Loop through NIX_CFLAGS_COMPILE and add each src to store_inputs
     if (const char* flags = std::getenv("NIX_CFLAGS_COMPILE")) {
         for (const auto& path : parseCompileCommand(flags)) {
             if (store->isInStore(path)) {
                 const auto [root, ignored] = store->toStorePath(path);
-                store_inputs.push_back(std::string(root.to_string()));
+                inputSrcs.push_back(std::string(root.to_string()));
             }
         }
     }
@@ -586,7 +574,8 @@ Result<void> process_compilation_edges(
         .description = "Scanning compilation dependencies",
         .exec_only = true,
     };
-    store_inputs.push_back(fs::path(source_store_path).filename().string());
+
+    inputSrcs.push_back(fs::path(source_store_path).filename().string());
     for (const Edge* edge : edges) {
         if (edge->inputs_.empty() || edge->outputs_.empty())
             return Err("Compilation edge {} has no input or output", edge->id_);
@@ -604,7 +593,7 @@ Result<void> process_compilation_edges(
         for (const auto& path : processed.outputs)
             edge_outputs.push_back(path.generic_string());
         for (const auto& input : processed.store_inputs)
-            store_inputs.push_back(input);
+            inputSrcs.push_back(input);
 
         /// List of every input node for this edge
         json ninja_inputs = json::array();
@@ -616,7 +605,6 @@ Result<void> process_compilation_edges(
             const auto& reference = input.source_store_path;
             const auto& destination = input.file_relative;
             if (destination == build_relative.lexically_normal())
-
                 continue;
 
             // All scans in a batch share the same staging tree. Keep each
@@ -657,19 +645,17 @@ Result<void> process_compilation_edges(
 
     task_spec.command = fmt::format("\"{}\" -C \"{}\" \"{}\"", NIXJA_SCAN_DEPS_PATH, build_relative.string(), db_path);
 
-    const auto build_phase = make_task_command(task_spec, NIXJA_TASK_PATH);
-
     /// Create the derivation that will run nixja-scan-deps, and generate a bunch of mini derivations.
     /// The output of this is a derivation with multiple output possibilities. By output possibility I mean
     /// "out".
     DerivationSpec spec {
         .name = "compile-scan-batch",
         .storeNamePrefix = "nixja-gen",
-        .buildPhase = build_phase,
+        .buildPhase = make_task_command(task_spec, NIXJA_TASK_PATH),
         .outputMethod = "text",
         .submitOutputs = true,
         .outputs = outputs,
-        .inputSrcs = std::move(store_inputs),
+        .inputSrcs = std::move(inputSrcs),
         .extraEnv = { { "nixjaTaskArgs", make_task_arguments(task_spec) }, { "passAsFile", "nixjaTaskArgs" } },
     };
 
